@@ -1,0 +1,3 @@
+# Findings checked by hand and known not to be secrets (gitleaks fingerprints).
+# A test's conversation id on the old branch review-fixes-8nov, flagged as a generic key.
+807e2cb08d6166e0573765dd2fe770b5c0e3032d:tests/test_telegram.py:generic-api-key:135
