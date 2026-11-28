@@ -100,6 +100,9 @@ class AskResponse(BaseModel):
     message_id: int | None = Field(
         default=None, description="The stored answer's id, for POST /v1/me/feedback."
     )
+    mode: Literal["market", "kaam", "sukoon"] | None = Field(
+        default=None, description="Set when the message switched the mode: the mode now."
+    )
 
 
 # Server-sent events from POST /v1/ask/stream: one JSON object per `data:` line.
@@ -162,6 +165,11 @@ class DoneEvent(BaseModel):
     conversation_id: str
     message_id: int | None = Field(
         default=None, description="The stored answer's id, for POST /v1/me/feedback."
+    )
+    mode: Literal["market", "kaam", "sukoon"] | None = Field(
+        default=None,
+        description='Set when the message switched the mode ("Ira, kaam shuru"): the mode '
+        "the client should show now.",
     )
 
 

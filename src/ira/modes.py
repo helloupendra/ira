@@ -43,27 +43,69 @@ PERSONAL_SOURCES = ("voice", "hand")
 # market, not a request to switch. So is "bas", which mostly means "stop talking".
 PHRASES: dict[Mode, tuple[str, ...]] = {
     Mode.MARKET: (
-        "market mode", "trading mode", "trade mode",
-        "market shuru", "market chalu", "trading shuru",
-        "मार्केट मोड", "ट्रेडिंग मोड", "मार्केट शुरू",
+        "market mode",
+        "trading mode",
+        "trade mode",
+        "market shuru",
+        "market chalu",
+        "trading shuru",
+        "मार्केट मोड",
+        "ट्रेडिंग मोड",
+        "मार्केट शुरू",
     ),
     Mode.KAAM: (
-        "kaam mode", "kaam shuru", "kaam chalu", "work mode",
-        "start work", "lets start work", "let us start work", "office mode",
-        "काम मोड", "काम शुरू", "चलो काम शुरू",
+        "kaam mode",
+        "kaam shuru",
+        "kaam chalu",
+        "work mode",
+        "start work",
+        "lets start work",
+        "let us start work",
+        "office mode",
+        "काम मोड",
+        "काम शुरू",
+        "चलो काम शुरू",
     ),
     Mode.SUKOON: (
-        "sukoon", "sukoon mode", "normal mode", "calm mode",
-        "सुकून", "सुकून मोड", "नॉर्मल मोड",
+        "sukoon",
+        "sukoon mode",
+        "normal mode",
+        "calm mode",
+        "सुकून",
+        "सुकून मोड",
+        "नॉर्मल मोड",
     ),
 }
 
 # Words that may surround a switch phrase without changing what it asks for.
 _FILLER = (
-    "hey", "ok", "okay", "please", "pls", "now", "on", "karo", "kar", "do", "kardo",
-    "kar do", "chalu karo", "switch to", "switch", "go to",
-    "abhi", "zara", "yaar", "bhai", "turn on",
-    "करो", "कर दो", "चालू करो", "अभी", "ज़रा", "यार",
+    "hey",
+    "ok",
+    "okay",
+    "please",
+    "pls",
+    "now",
+    "on",
+    "karo",
+    "kar",
+    "do",
+    "kardo",
+    "kar do",
+    "chalu karo",
+    "switch to",
+    "switch",
+    "go to",
+    "abhi",
+    "zara",
+    "yaar",
+    "bhai",
+    "turn on",
+    "करो",
+    "कर दो",
+    "चालू करो",
+    "अभी",
+    "ज़रा",
+    "यार",
 )
 
 _PUNCTUATION = re.compile(r"[^\w\sऀ-ॿ]")
@@ -86,7 +128,7 @@ def _strip(text: str, words: tuple[str, ...]) -> str:
             if text == word:
                 continue
             if text.startswith(word + " "):
-                text, changed = text[len(word) + 1:], True
+                text, changed = text[len(word) + 1 :], True
             elif text.endswith(" " + word):
                 text, changed = text[: -len(word) - 1], True
     return text
@@ -163,6 +205,17 @@ class ModeState:
     def allows_context(self) -> bool:
         """Context may only change a mode the person did not choose themselves."""
         return self.source not in PERSONAL_SOURCES
+
+
+def frame(state: ModeState) -> dict[str, Any]:
+    """What every device and the web app are sent when the mode changes."""
+    return {
+        "type": "mode",
+        "mode": state.mode.value,
+        "source": state.source,
+        "since": state.since,
+        "until": state.until,
+    }
 
 
 def confirmation(mode: Mode) -> str:

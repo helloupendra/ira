@@ -16,39 +16,45 @@ from ira.modes import (
 )
 
 
-@pytest.mark.parametrize("text, mode", [
-    ("Ira, market mode", Mode.MARKET),
-    ("Hey Ira trading mode on", Mode.MARKET),
-    ("ira market shuru karo", Mode.MARKET),
-    ("इरा, मार्केट मोड", Mode.MARKET),
-    ("Ira, let's start work", Mode.KAAM),
-    ("Ira lets start work please", Mode.KAAM),
-    ("kaam shuru", Mode.KAAM),
-    ("Ira, work mode", Mode.KAAM),
-    ("इरा, काम शुरू", Mode.KAAM),
-    ("Ira, sukoon", Mode.SUKOON),
-    ("Ira normal mode kar do", Mode.SUKOON),
-    ("सुकून", Mode.SUKOON),
-])
+@pytest.mark.parametrize(
+    "text, mode",
+    [
+        ("Ira, market mode", Mode.MARKET),
+        ("Hey Ira trading mode on", Mode.MARKET),
+        ("ira market shuru karo", Mode.MARKET),
+        ("इरा, मार्केट मोड", Mode.MARKET),
+        ("Ira, let's start work", Mode.KAAM),
+        ("Ira lets start work please", Mode.KAAM),
+        ("kaam shuru", Mode.KAAM),
+        ("Ira, work mode", Mode.KAAM),
+        ("इरा, काम शुरू", Mode.KAAM),
+        ("Ira, sukoon", Mode.SUKOON),
+        ("Ira normal mode kar do", Mode.SUKOON),
+        ("सुकून", Mode.SUKOON),
+    ],
+)
 def test_a_switch_phrase_names_its_mode(text, mode):
     assert switch_request(text) is mode
 
 
-@pytest.mark.parametrize("text", [
-    "Ira, market?",                                  # a question about the market
-    "Ira, aaj market kaisa raha?",
-    "bas",                                           # "stop talking", not a mode
-    "Ira, kaam ka kya hua?",
-    "market mode kya hota hai aur kaise kaam karta hai",
-    "",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ira, market?",  # a question about the market
+        "Ira, aaj market kaisa raha?",
+        "bas",  # "stop talking", not a mode
+        "Ira, kaam ka kya hua?",
+        "market mode kya hota hai aur kaise kaam karta hai",
+        "",
+    ],
+)
 def test_ordinary_messages_never_switch(text):
     assert switch_request(text) is None
 
 
 def test_market_answers_short_and_numbers_first():
     assert "numbers first" in prompt_lines(Mode.MARKET)
-    assert "yes" in prompt_lines(Mode.MARKET)        # approvals still asked for
+    assert "yes" in prompt_lines(Mode.MARKET)  # approvals still asked for
 
 
 def test_sukoon_is_iras_own_voice():
@@ -97,15 +103,17 @@ class FakeSettings:
 
 def test_the_keeper_remembers_each_persons_mode():
     from ira.modes import ModeKeeper
+
     keeper = ModeKeeper(FakeSettings(), clock=lambda: 1000.0)
     assert keeper.get(7).mode is DEFAULT_MODE
     keeper.set(7, Mode.MARKET, "voice")
     assert keeper.get(7).mode is Mode.MARKET and keeper.get(7).source == "voice"
-    assert keeper.get(8).mode is DEFAULT_MODE        # nobody else's
+    assert keeper.get(8).mode is DEFAULT_MODE  # nobody else's
 
 
 def test_a_suggestion_never_replaces_a_mode_the_person_chose():
     from ira.modes import ModeKeeper
+
     now = [1000.0]
     keeper = ModeKeeper(FakeSettings(), clock=lambda: now[0])
     assert keeper.suggest(7, Mode.MARKET, until=2000.0).mode is Mode.MARKET
@@ -116,6 +124,7 @@ def test_a_suggestion_never_replaces_a_mode_the_person_chose():
 
 def test_a_suggested_mode_ends_on_time():
     from ira.modes import ModeKeeper
+
     now = [1000.0]
     keeper = ModeKeeper(FakeSettings(), clock=lambda: now[0])
     keeper.suggest(7, Mode.MARKET, until=2000.0)
@@ -125,6 +134,7 @@ def test_a_suggested_mode_ends_on_time():
 
 def test_a_broken_stored_mode_reads_as_the_default():
     from ira.modes import ModeKeeper
+
     settings = FakeSettings()
     settings.set(7, "mode", {"mode": "turbo"})
     assert ModeKeeper(settings).get(7).mode is DEFAULT_MODE

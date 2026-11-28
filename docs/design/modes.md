@@ -41,10 +41,16 @@ Highest priority first:
 
 - `src/ira/modes.py`: the three modes, the phrases that switch them, each mode's lines
   for the system prompt and its alert policy. Pure; tested on its own.
-- State per person in SQLite (`user_modes`): the mode, who set it (`voice`, `hand`,
-  `context`, `default`), when, and until when a context mode lasts.
-- `GET /v1/me/mode` and `PUT /v1/me/mode`; a `mode` device event so every paired device
-  and the web app change together; Telegram answers in the new mode.
+- State per person with their other settings (`user_settings`, key `mode`): the mode, who
+  set it (`voice`, `hand`, `context`, `default`), when, and until when a context mode lasts.
+- `GET /v1/me/mode` and `PUT /v1/me/mode`; a `mode` frame on the device WebSocket and
+  `event: mode` on the web app's event stream, so every paired device and the web app change
+  together (not the device that made the change: it already has). A reply that switched the
+  mode says so in `mode` on its `done` event, so the client that asked switches at once.
+  Telegram answers in the new mode.
+- `GET /v1/me/market`: Market mode's prices, from the read-only feed set in `market` in
+  ira.yaml (its key in .env), passed to the clients as the feed sent them and cached for a
+  few seconds, so many clients polling cost the feed one request.
 - The assistant: a switch phrase is answered without a model call ("Market mode on.");
   otherwise the mode's lines join the system prompt, after the language rule.
 - Alerts pass through the mode's policy: `urgent` always goes now; Kaam batches the rest;
