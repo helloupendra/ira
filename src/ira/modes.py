@@ -14,17 +14,17 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from typing import Any, Protocol
 
 
-class Mode(str, Enum):
+class Mode(StrEnum):
     MARKET = "market"  # trading hours: numbers first, alerts at once
     KAAM = "kaam"  # work: tasks, servers, deploys; shows more, says less
     SUKOON = "sukoon"  # the rest of the day: calm, only what matters
 
     @property
-    def title(self) -> str:
+    def label(self) -> str:
         return self.value.capitalize()
 
 
@@ -92,7 +92,9 @@ def _strip(text: str, words: tuple[str, ...]) -> str:
     return text
 
 
-def switch_request(text: str, names: tuple[str, ...] = ("ira", "hey ira", "इरा", "हे इरा")) -> Mode | None:
+def switch_request(
+    text: str, names: tuple[str, ...] = ("ira", "hey ira", "इरा", "हे इरा")
+) -> Mode | None:
     """The mode this message asks for, or None when it asks for something else."""
     words = _normalise(text)
     if not words or len(words) > 60:
@@ -165,7 +167,7 @@ class ModeState:
 
 def confirmation(mode: Mode) -> str:
     """What Ira says after a switch: short, in any of its languages."""
-    return f"{mode.title} mode on."
+    return f"{mode.label} mode on."
 
 
 class _Settings(Protocol):
