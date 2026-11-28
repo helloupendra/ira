@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         // Ira always opens in Sukoon; a window rebuilt from its saved state is not an opening.
         if (savedInstanceState == null) app.modes.opened() else app.modes.returned()
         opening = true
-        setContent { IraTheme(app, this) { IraScreens(app, talkRequests.intValue, dropRequests.intValue) } }
+        setContent { IraTheme(app) { IraScreens(app, talkRequests.intValue, dropRequests.intValue) } }
     }
 
     override fun onNewIntent(intent: Intent) {

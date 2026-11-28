@@ -3,6 +3,7 @@ package io.github.helloupendra.ira.ui
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -81,12 +82,20 @@ fun IraTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
 fun IraTheme(app: IraApp, activity: ComponentActivity? = null, content: @Composable () -> Unit) {
     val choice by app.theme.collectAsState()
     val dark = choice.dark(isSystemInDarkTheme())
-    if (activity != null) {
-        LaunchedEffect(dark) {
-            val bars =
-                if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-            activity.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        }
-    }
+    if (activity != null) SystemBars(dark)
     IraTheme(dark, content)
+}
+
+/**
+ * The status and navigation bars' icons, light on a [dark] screen; the activity's own when
+ * this runs in one. The talk screen sets them by its mode, the other screens by the theme.
+ */
+@Composable
+fun SystemBars(dark: Boolean) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    LaunchedEffect(dark) {
+        val bars =
+            if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        activity.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+    }
 }
