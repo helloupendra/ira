@@ -34,4 +34,13 @@ struct ChatTextTests {
         let text = "Theek hai! 3 * 4 = 12, and that is all."
         #expect(String(ChatText.attributed(text).characters) == text)
     }
+
+    @Test func signedChangesAreFoundForColour() {
+        let text = "Market gira. NIFTY 25,607, −1.07%. Run +₹3,200 aur Bank -0.78 % ; covid-19% nahi, 5-10 baje."
+        let found = ChatText.signedChanges(in: text).map { (String(Array(text)[$0.offset..<$0.offset + $0.length]), $0.sign) }
+        #expect(found.map(\.0) == ["−1.07%", "+₹3,200", "-0.78 %"])
+        #expect(found.map(\.1) == [-1, 1, -1])
+        #expect(ChatText.signedChanges(in: "Sniper ka stop lag gaya. –₹4,000.").map(\.sign) == [-1])
+        #expect(ChatText.signedChanges(in: "No numbers here").isEmpty)
+    }
 }
