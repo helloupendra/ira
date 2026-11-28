@@ -3,7 +3,15 @@
 import pytest
 
 from ira.modes import (
-    BATCH, DEFAULT_MODE, NOW, QUIET, Mode, ModeState, confirmation, delivery, prompt_lines,
+    BATCH,
+    DEFAULT_MODE,
+    NOW,
+    QUIET,
+    Mode,
+    ModeState,
+    confirmation,
+    delivery,
+    prompt_lines,
     switch_request,
 )
 
