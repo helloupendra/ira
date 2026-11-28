@@ -1,0 +1,299 @@
+/* Ira's three modes (docs/design/modes.md). modes.js sets data-mode on <html>.
+   Sukoon is the app as it is: calm, one soft pearl. Market and Kaam re-tint the tokens and
+   re-set the first screen. Each has a light and a dark look, like the app itself; without
+   data-mode (a person who may not ask) nothing here applies. */
+
+/* The mark's own colours, which modes.js reads: Market's ring and Kaam's bars. */
+:root { --mark-ring: #0b7ea6; --mark-bars: #1f6f3f; }
+:root[data-theme="dark"] { --mark-ring: #6ee7ff; --mark-bars: #7ee787; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --mark-ring: #6ee7ff; --mark-bars: #7ee787; }
+}
+
+/* Market: a pale sky by day, a navy night after dark; cyan for what is live. */
+:root[data-mode="market"] {
+  --bg: #eef3f7;
+  --bg-sunken: #e2eaf0;
+  --panel: #ffffff;
+  --line: #d3dde6;
+  --line-strong: #8795a3;
+  --text: #0f1b28;
+  --muted: #5b6b7b;
+  --faint: #9aa7b4;
+  --accent: #0b6f93;
+  --accent-strong: #095a78;
+  --accent-text: #ffffff;
+  --accent-soft: #dcedf5;
+  --accent-soft-text: #0a5571;
+  --deep: #0b6f93;
+  --glow: rgb(11 126 166 / 0.12);
+  --lens: radial-gradient(60% 60% at 35% 28%, rgb(255 255 255 / 0.22), transparent 60%),
+    radial-gradient(80% 80% at 50% 60%, #14607f 0%, #0c3b52 55%, #06212f 100%);
+  --lens-light: #c9f3ff;
+}
+:root[data-mode="market"][data-theme="dark"] {
+  --bg: #060b14;
+  --bg-sunken: #04080f;
+  --panel: #0d1622;
+  --line: #1a2a3c;
+  --line-strong: #46607a;
+  --text: #e6f3fb;
+  --muted: #86a0b6;
+  --faint: #516679;
+  --accent: #6ee7ff;
+  --accent-strong: #9aefff;
+  --accent-text: #04121c;
+  --accent-soft: #0f2a3a;
+  --accent-soft-text: #b6f0ff;
+  --glow: rgb(63 169 255 / 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="market"]:not([data-theme="light"]) {
+    --bg: #060b14;
+    --bg-sunken: #04080f;
+    --panel: #0d1622;
+    --line: #1a2a3c;
+    --line-strong: #46607a;
+    --text: #e6f3fb;
+    --muted: #86a0b6;
+    --faint: #516679;
+    --accent: #6ee7ff;
+    --accent-strong: #9aefff;
+    --accent-text: #04121c;
+    --accent-soft: #0f2a3a;
+    --accent-soft-text: #b6f0ff;
+    --glow: rgb(63 169 255 / 0.16);
+  }
+}
+
+/* Kaam: a terminal that listens. One fixed-width face, green on near-black or on paper. */
+:root[data-mode="kaam"] {
+  --font: var(--mono);
+  --text-base: 0.9375rem;
+  --bg: #f1f3ee;
+  --bg-sunken: #e6e9e1;
+  --panel: #fbfcf9;
+  --line: #d5dacd;
+  --line-strong: #8c9484;
+  --text: #18201a;
+  --muted: #5d6a5f;
+  --faint: #9aa39a;
+  --accent: #1f6f3f;
+  --accent-strong: #185a33;
+  --accent-text: #ffffff;
+  --accent-soft: #e0efe2;
+  --accent-soft-text: #17532c;
+  --deep: #1f6f3f;
+  --glow: rgb(31 111 63 / 0.08);
+}
+:root[data-mode="kaam"][data-theme="dark"] {
+  --bg: #0a0d0b;
+  --bg-sunken: #070908;
+  --panel: #0e1310;
+  --line: #1f2b23;
+  --line-strong: #4a5a4f;
+  --text: #cfe3d4;
+  --muted: #7d9285;
+  --faint: #56665b;
+  --accent: #7ee787;
+  --accent-strong: #a3f0aa;
+  --accent-text: #06110a;
+  --accent-soft: #12261a;
+  --accent-soft-text: #b5f2bb;
+  --glow: rgb(126 231 135 / 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="kaam"]:not([data-theme="light"]) {
+    --bg: #0a0d0b;
+    --bg-sunken: #070908;
+    --panel: #0e1310;
+    --line: #1f2b23;
+    --line-strong: #4a5a4f;
+    --text: #cfe3d4;
+    --muted: #7d9285;
+    --faint: #56665b;
+    --accent: #7ee787;
+    --accent-strong: #a3f0aa;
+    --accent-text: #06110a;
+    --accent-soft: #12261a;
+    --accent-soft-text: #b5f2bb;
+    --glow: rgb(126 231 135 / 0.07);
+  }
+}
+
+/* The mark. With modes on, the canvas is the mark and the lens with its four bars steps
+   aside. The canvas is wider than the button it sits in, so Market's ticks have room; the
+   button stays the thing you tap. */
+.mode-mark { display: none; }
+[data-mode] .hero-mark {
+  background: none;
+  box-shadow: none;
+  animation: none;
+  view-transition-name: ira-mark;
+}
+[data-mode] .hero-mark::after,
+[data-mode] .hero-mark > svg { display: none; }
+[data-mode] .hero-mark .mode-mark {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 214%;
+  height: 214%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* Market: room for the ring's ticks, and four readings pinned at its corners. */
+.mode-readings { display: none; }
+[data-mode="market"] .hero { position: relative; }
+[data-mode="market"] .hero-mark { margin: 52px; }
+[data-mode="market"] .hello { font: 500 var(--text-l) / 1.2 var(--font); letter-spacing: 0; }
+[data-mode="market"] .hello em { font-style: normal; }
+[data-mode="market"] .mode-readings {
+  display: block;
+  position: absolute;
+  top: var(--s-6);
+  left: 50%;
+  width: min(292px, 100%);
+  height: 208px;
+  translate: -50% 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.mode-readings span { position: absolute; display: grid; gap: 1px; text-align: left; line-height: 1.2; }
+.mode-readings span:nth-child(even) { right: 0; text-align: right; }
+.mode-readings span:nth-child(n + 3) { bottom: 0; }
+.mode-readings i { font: 500 0.625rem / 1.2 var(--mono); font-style: normal; letter-spacing: 0.1em; color: var(--muted); }
+.mode-readings b { font-size: var(--text-m); font-weight: 600; }
+.mode-readings em { font-style: normal; font-size: var(--text-xs); min-height: 1.2em; }
+.mode-readings .up { color: var(--ok); }
+.mode-readings .down { color: var(--danger); }
+
+/* Kaam: the first screen as panes. The mark is the level meter in the voice pane. */
+[data-mode="kaam"] .hero {
+  position: relative;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "mark hello" "mark hint";
+  justify-items: start;
+  align-items: center;
+  gap: 2px var(--s-4);
+  width: min(38rem, 100%);
+  padding: 44px var(--s-4) var(--s-4);
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+}
+[data-mode="kaam"] .hero::before {
+  content: "voice";
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 5px var(--s-3);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+[data-mode="kaam"] .hero-mark { grid-area: mark; width: 56px; height: 56px; padding: 0; }
+[data-mode="kaam"] .hello { grid-area: hello; font: 500 var(--text-l) / 1.3 var(--font); letter-spacing: 0; }
+[data-mode="kaam"] .hello em { font-style: normal; }
+[data-mode="kaam"] .hero-hint { grid-area: hint; margin: 0; max-width: none; font-size: var(--text-m); }
+[data-mode="kaam"] .now-card { border-radius: var(--radius-s); background: var(--panel); }
+[data-mode="kaam"] .composer { border-radius: var(--radius); }
+[data-mode="kaam"] .turn.user .turn-text { border-radius: var(--radius-s); }
+
+/* The switcher: three small shapes at the foot of the screen. */
+.mode-switch {
+  display: flex;
+  gap: 2px;
+  align-self: center;
+  margin: 0 auto max(var(--s-2), env(safe-area-inset-bottom));
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--fill);
+}
+.mode-switch button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+  transition: background var(--ease), color var(--ease);
+}
+.mode-switch button:hover { color: var(--muted); }
+.mode-switch button[aria-pressed="true"] { background: var(--hair); color: var(--text); }
+.mode-switch svg { width: 16px; height: 16px; }
+.mode-switch .line { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.mode-switch .dot { fill: currentColor; }
+
+.mode-readings .chip {
+  position: absolute;
+  left: 50%;
+  bottom: -21px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.625rem;
+  white-space: nowrap;
+}
+
+/* When the first screen is not showing, a small mark comes up with the mode's name. */
+.mode-hud {
+  position: fixed;
+  left: 50%;
+  top: max(var(--s-5), env(safe-area-inset-top));
+  z-index: 5;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px var(--s-4) 4px 4px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-size: var(--text-m);
+  pointer-events: none;
+}
+.mode-hud .mode-mark { display: block; width: 44px; height: 44px; }
+
+/* A switch: the new look spreads out from the mark (modes.js draws the circle), and the
+   mark itself travels to its new place and size, changing shape as it goes. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-group(ira-mark) { animation-duration: 760ms; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+::view-transition-old(ira-mark) { display: none; }
+::view-transition-new(ira-mark) { animation: none; }
+
+@keyframes mode-out { to { opacity: 0; } }
+@keyframes mode-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root) { animation: mode-out 220ms ease both; }
+  ::view-transition-new(root) { animation: mode-in 220ms ease both; }
+  ::view-transition-group(ira-mark) { animation-duration: 220ms; }
+}
+
+@media (min-width: 40rem) {
+  [data-mode="market"] .hero-mark { margin: 64px; }
+  [data-mode="market"] .mode-readings { width: 360px; height: 256px; }
+}
+@media (min-width: 64rem) {
+  [data-mode="market"] .hero-mark { margin: 76px; }
+  [data-mode="market"] .mode-readings { width: 430px; height: 304px; }
+  [data-mode="kaam"] .hero-mark { width: 64px; height: 64px; }
+}
+@media (max-width: 39.99rem) {
+  /* After the field, which stays at the thumb. */
+  .mode-switch { order: 5; }
+}
