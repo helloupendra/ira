@@ -3,7 +3,8 @@ import Foundation
 /// The device WebSocket's frames (docs/devices.md): JSON text objects told apart by `type`.
 ///
 /// * this Mac -> server: `hello`, `result`, `ping`, `pong`, `bye`;
-/// * server -> this Mac: `welcome`, `call`, `ping`, `pong`, `skills`, `drop`, `error`.
+/// * server -> this Mac: `welcome`, `call`, `ping`, `pong`, `skills`, `drop`, `error`, and for
+///   the modes (docs/design/modes.md) `mode`, `mode_suggestion` and `event`.
 public enum DeviceProtocol {
     public static let maxFrameBytes = 1024 * 1024
     public static let pingSeconds: Double = 30
@@ -22,6 +23,13 @@ public enum DeviceProtocol {
         /// Something new in the person's Drop, or one deleted, on another of their devices.
         case drop(DropFrame)
         case error(String)
+        /// The person's mode changed elsewhere (by voice, by hand on another device, or by
+        /// the context): play the change to it.
+        case mode(ModeState)
+        /// The context offers a mode: a card with Haan, Abhi nahi and, when daily, Roz khud karo.
+        case modeSuggestion(ModeSuggestion)
+        /// Something a device of theirs announced; urgent ones break through every mode.
+        case event(DeviceEvent)
         /// A frame of a type this version does not know: ignored.
         case other(String)
     }
@@ -74,6 +82,21 @@ public enum DeviceProtocol {
                 return .other("drop")
             }
         case "error": return .error(String((frame["error"]?.stringValue ?? "").prefix(200)))
+        case "mode":
+            // A mode this version does not know is not a reason to drop the connection.
+            return ModeState.parse(frame).map(Incoming.mode) ?? .other("mode")
+        case "mode_suggestion":
+            guard let mode = frame["mode"]?.stringValue.flatMap(IraMode.init(rawValue:)),
+                let text = frame["text"]?.stringValue, !text.isEmpty
+            else { return .other("mode_suggestion") }
+            return .modeSuggestion(ModeSuggestion(mode: mode, text: String(text.prefix(300)), daily: frame["daily"]?.boolValue ?? false))
+        case "event":
+            return .event(DeviceEvent(
+                event: String((frame["event"]?.stringValue ?? "").prefix(60)),
+                title: String((frame["title"]?.stringValue ?? "").prefix(200)),
+                text: String((frame["text"]?.stringValue ?? "").prefix(1000)),
+                at: frame["at"]?.doubleValue,
+                urgent: frame["urgency"]?.stringValue == "urgent"))
         default: return .other(String(type.prefix(40)))
         }
     }

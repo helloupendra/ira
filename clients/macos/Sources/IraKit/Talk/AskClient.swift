@@ -151,6 +151,43 @@ public final class AskClient: @unchecked Sendable {
         _ = try await send(try request("/v1/me/approval-keys/\(deviceID)", method: "DELETE", timeout: 15))
     }
 
+    // MARK: Modes (docs/design/modes.md)
+
+    /// `GET /v1/me/mode`. A server without modes answers 404.
+    public func mode() async throws -> ModeState {
+        try ModeState.parse(JSONValue.parse(try await send(try request("/v1/me/mode", timeout: 15))) ?? .null)
+            ?? { throw Failure("the server's mode was not one Ira knows") }()
+    }
+
+    /// `PUT /v1/me/mode`: the person chose a mode here.
+    public func setMode(_ mode: IraMode) async throws -> ModeState {
+        let data = try await send(try request("/v1/me/mode", method: "PUT", json: ["mode": .string(mode.rawValue)], timeout: 15))
+        return ModeState.parse(JSONValue.parse(data) ?? .null) ?? ModeState(mode: mode, source: "hand")
+    }
+
+    /// `PUT /v1/me/mode/daily`: "Roz khud karo", Market mode by itself at each open (or off).
+    public func setMarketDaily(_ on: Bool) async throws {
+        _ = try await send(try request("/v1/me/mode/daily", method: "PUT", json: ["market": .bool(on)], timeout: 15))
+    }
+
+    /// `GET /v1/me/market`: the price feed. 404 when the server has none, 502 when it is down.
+    public func market() async throws -> MarketFeed {
+        guard let feed = MarketFeed.parse(JSONValue.parse(try await send(try request("/v1/me/market", timeout: 10))) ?? .null) else {
+            throw Failure("the market feed sent no indices", status: 502)
+        }
+        return feed
+    }
+
+    /// `GET /v1/me/devices`: the person's paired devices, and which are connected now.
+    public func devices() async throws -> [PairedDevice] {
+        PairedDevice.parse(JSONValue.parse(try await send(try request("/v1/me/devices", timeout: 15))) ?? .null)
+    }
+
+    /// `GET /v1/me/activity`: what Ira did for the person lately, newest first, no contents.
+    public func activity(limit: Int = 20) async throws -> [ServerActivity] {
+        ServerActivity.parse(JSONValue.parse(try await send(try request("/v1/me/activity?limit=\(limit)", timeout: 15))) ?? .null)
+    }
+
     /// `POST /v1/ask/stream`: each server-sent event as JSON, in order.
     public func askStream(_ text: String, conversationID: String?) -> AsyncThrowingStream<JSONValue, Error> {
         AsyncThrowingStream { continuation in

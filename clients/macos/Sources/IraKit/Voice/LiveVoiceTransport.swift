@@ -17,7 +17,7 @@ public enum LiveProtocol {
         /// The next binary frame is this sentence's audio.
         case audio(turn: Int, seq: Int, text: String, format: String, bytes: Int?)
         case action(turn: Int, action: JSONValue)
-        case done(turn: Int, text: String, messageID: Int?, timings: JSONValue?)
+        case done(turn: Int, text: String, messageID: Int?, timings: JSONValue?, mode: IraMode? = nil)
         case interrupted(turn: Int)
         case ping
         case error(message: String, fatal: Bool)
@@ -61,7 +61,8 @@ public enum LiveProtocol {
         case "done":
             return .done(
                 turn: turn, text: message["text"]?.stringValue ?? "",
-                messageID: message["message_id"]?.intValue, timings: message["timings"])
+                messageID: message["message_id"]?.intValue, timings: message["timings"],
+                mode: message["mode"]?.stringValue.flatMap(IraMode.init(rawValue:)))
         case "interrupted":
             return .interrupted(turn: turn)
         case "ping":
@@ -228,7 +229,8 @@ public final class LiveVoiceTransport: VoiceTransport, @unchecked Sendable {
                     pendingAudio = (turn, seq, text)
                 case .action(let turn, let action):
                     events(.action(turn: turn, action: action))
-                case .done(let turn, let text, _, _):
+                case .done(let turn, let text, _, _, let mode):
+                    if let mode { events(.mode(mode)) }
                     events(.done(turn: turn, text: text))
                 case .interrupted(let turn):
                     pendingAudio = nil
