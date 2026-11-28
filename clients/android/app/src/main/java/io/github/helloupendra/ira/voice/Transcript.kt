@@ -62,6 +62,50 @@ class Transcript {
     }
 }
 
+/**
+ * One exchange: what the person asked, and Ira's answer to it (none yet while it comes). A
+ * mode's screen shows the newest exchange large and the earlier ones above it.
+ */
+data class Turn(val question: Transcript.Line?, val answers: List<Transcript.Line>) {
+    val key: String
+        get() = question?.key ?: answers.firstOrNull()?.key.orEmpty()
+
+    /** Ira's words, paragraph by paragraph; "(stopped)" after an answer cut short. */
+    val answer: String
+        get() = answers.filter { it.text.isNotBlank() }.joinToString("\n\n") { if (it.stopped) it.text.trimEnd() + " (stopped)" else it.text.trim() }
+
+    /** The answer a person can report: the last one the server gave an id. */
+    val reportable: Transcript.Line?
+        get() = answers.lastOrNull { it.messageId != null }
+
+    companion object {
+        /** The conversation's lines as exchanges, in order. */
+        fun of(lines: List<Transcript.Line>): List<Turn> {
+            val out = ArrayList<Turn>()
+            var question: Transcript.Line? = null
+            var answers = ArrayList<Transcript.Line>()
+            var open = false
+            for (line in lines) {
+                if (!line.fromIra) {
+                    if (open) out += Turn(question, answers)
+                    question = line
+                    answers = ArrayList()
+                    open = true
+                } else {
+                    if (!open) {
+                        question = null
+                        answers = ArrayList()
+                        open = true
+                    }
+                    answers += line
+                }
+            }
+            if (open) out += Turn(question, answers)
+            return out
+        }
+    }
+}
+
 enum class TalkMode {
     /** `/v1/voice/live`: the server hears and speaks; barge-in. */
     LIVE,

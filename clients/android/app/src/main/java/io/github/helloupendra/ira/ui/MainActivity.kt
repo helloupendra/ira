@@ -18,6 +18,9 @@ class MainActivity : ComponentActivity() {
     /** Bumped when a Drop notification opens Ira: the Drop screen shows. */
     private val dropRequests = mutableIntStateOf(0)
 
+    /** Between onCreate and the first onResume: the mode was settled in onCreate. */
+    private var opening = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // What Ira reads out here (messages, calls, notifications) stays out of screenshots,
@@ -26,6 +29,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handle(intent)
         val app = application as IraApp
+        // Ira always opens in Sukoon; a window rebuilt from its saved state is not an opening.
+        if (savedInstanceState == null) app.modes.opened() else app.modes.returned()
+        opening = true
         setContent { IraTheme(app, this) { IraScreens(app, talkRequests.intValue, dropRequests.intValue) } }
     }
 
@@ -38,6 +44,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         PhoneState.visible = true
         current = java.lang.ref.WeakReference(this)
+        // Back from the background: keep the mode on screen, but follow the server if it changed.
+        if (!opening) (application as IraApp).modes.returned()
+        opening = false
     }
 
     override fun onPause() {

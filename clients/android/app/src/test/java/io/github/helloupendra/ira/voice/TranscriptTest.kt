@@ -30,3 +30,49 @@ class TranscriptTest {
         assertNotEquals(LiveSession.lineKey(1, 1, 1), LiveSession.lineKey(1, 2, 1))
     }
 }
+
+class TurnTest {
+    private fun you(key: String, text: String) = Transcript.Line(key, false, text)
+
+    private fun ira(key: String, text: String, id: Long? = null, stopped: Boolean = false) = Transcript.Line(key, true, text, stopped = stopped, messageId = id)
+
+    @Test
+    fun `the conversation becomes exchanges, the newest last`() {
+        val turns =
+            Turn.of(
+                listOf(
+                    you("a:you", "Aaj kaunsa din hai?"),
+                    ira("a", "Sunday.", 1),
+                    you("b:you", "Market kaisa raha?"),
+                    ira("b", "Market gira.", 2),
+                    // Ira carries on after an approved action: the same exchange.
+                    ira("reply:x", "Push ho gaya.", 3),
+                ),
+            )
+        assertEquals(2, turns.size)
+        assertEquals("Aaj kaunsa din hai?", turns[0].question?.text)
+        assertEquals("Sunday.", turns[0].answer)
+        assertEquals("b:you", turns[1].key)
+        assertEquals("Market gira.\n\nPush ho gaya.", turns[1].answer)
+        assertEquals(3L, turns[1].reportable?.messageId)
+    }
+
+    @Test
+    fun `a question without its answer yet, and an answer without a question`() {
+        val waiting = Turn.of(listOf(you("a:you", "Hi"), ira("a", "Hello", 1), you("b:you", "Kya haal?")))
+        assertEquals(2, waiting.size)
+        assertEquals("", waiting[1].answer)
+        assertEquals(null, waiting[1].reportable)
+        val note = Turn.of(listOf(ira("n", "Done: the push went through.")))
+        assertEquals(1, note.size)
+        assertEquals(null, note[0].question)
+        assertEquals("n", note[0].key)
+        assertEquals(emptyList<Turn>(), Turn.of(emptyList()))
+    }
+
+    @Test
+    fun `an answer cut short says so`() {
+        val turns = Turn.of(listOf(you("a:you", "Story sunao"), ira("a", "Ek baar ek raja tha ", stopped = true)))
+        assertEquals("Ek baar ek raja tha (stopped)", turns[0].answer)
+    }
+}

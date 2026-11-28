@@ -60,6 +60,18 @@ object Net {
     fun postJson(url: String, token: String, json: String): HttpReply =
         post.post(url, json, mapOf("Content-Type" to "application/json", "Authorization" to "Bearer $token"))
 
+    /** PUT JSON with the device token. Blocking: call it off the main thread. */
+    @Throws(IOException::class)
+    fun putJson(url: String, token: String, json: String): HttpReply {
+        val request =
+            Request.Builder().url(url)
+                .header("Authorization", "Bearer $token")
+                .header("User-Agent", userAgent)
+                .put(json.toRequestBody("application/json".toMediaType()))
+                .build()
+        return rest.newCall(request).execute().use { HttpReply(it.code, it.body.string()) }
+    }
+
     /** DELETE with the device token; the HTTP status. */
     @Throws(IOException::class)
     fun delete(url: String, token: String): Int {
