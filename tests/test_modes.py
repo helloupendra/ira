@@ -74,3 +74,49 @@ def test_context_never_overrides_the_persons_own_choice():
 
 def test_the_confirmation_is_short():
     assert confirmation(Mode.KAAM) == "Kaam mode on."
+
+
+class FakeSettings:
+    def __init__(self):
+        self.values = {}
+
+    def value(self, user_id, key):
+        return self.values.get((user_id, key))
+
+    def set(self, user_id, key, value):
+        self.values[(user_id, key)] = value
+
+
+def test_the_keeper_remembers_each_persons_mode():
+    from ira.modes import ModeKeeper
+    keeper = ModeKeeper(FakeSettings(), clock=lambda: 1000.0)
+    assert keeper.get(7).mode is DEFAULT_MODE
+    keeper.set(7, Mode.MARKET, "voice")
+    assert keeper.get(7).mode is Mode.MARKET and keeper.get(7).source == "voice"
+    assert keeper.get(8).mode is DEFAULT_MODE        # nobody else's
+
+
+def test_a_suggestion_never_replaces_a_mode_the_person_chose():
+    from ira.modes import ModeKeeper
+    now = [1000.0]
+    keeper = ModeKeeper(FakeSettings(), clock=lambda: now[0])
+    assert keeper.suggest(7, Mode.MARKET, until=2000.0).mode is Mode.MARKET
+    keeper.set(7, Mode.KAAM, "hand")
+    assert keeper.suggest(7, Mode.MARKET, until=3000.0) is None
+    assert keeper.get(7).mode is Mode.KAAM
+
+
+def test_a_suggested_mode_ends_on_time():
+    from ira.modes import ModeKeeper
+    now = [1000.0]
+    keeper = ModeKeeper(FakeSettings(), clock=lambda: now[0])
+    keeper.suggest(7, Mode.MARKET, until=2000.0)
+    now[0] = 2500.0
+    assert keeper.get(7).mode is DEFAULT_MODE
+
+
+def test_a_broken_stored_mode_reads_as_the_default():
+    from ira.modes import ModeKeeper
+    settings = FakeSettings()
+    settings.set(7, "mode", {"mode": "turbo"})
+    assert ModeKeeper(settings).get(7).mode is DEFAULT_MODE

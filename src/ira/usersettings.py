@@ -163,6 +163,10 @@ class UserSettings:
             prefs.approval_minutes = minutes
         return prefs
 
+    def value(self, user_id: int, key: str) -> Any:
+        """One stored value as it was saved, or None when it was never set."""
+        return self._raw(user_id).get(key)
+
     def overridden(self, user_id: int) -> set[str]:
         return set(self._raw(user_id))
 

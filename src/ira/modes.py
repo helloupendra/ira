@@ -10,9 +10,12 @@ the store and the channels. docs/design/modes.md has the whole design.
 from __future__ import annotations
 
 import re
+import time
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any, Protocol
 
 
 class Mode(str, Enum):
@@ -163,3 +166,53 @@ class ModeState:
 def confirmation(mode: Mode) -> str:
     """What Ira says after a switch: short, in any of its languages."""
     return f"{mode.title} mode on."
+
+
+class _Settings(Protocol):
+    def value(self, user_id: int, key: str) -> Any: ...
+
+    def set(self, user_id: int, key: str, value: Any) -> None: ...
+
+
+class ModeKeeper:
+    """Each person's current mode, kept with their other settings."""
+
+    KEY = "mode"
+
+    def __init__(self, settings: _Settings, clock: Callable[[], float] = time.time) -> None:
+        self.settings = settings
+        self.clock = clock
+
+    def get(self, user_id: int | None) -> ModeState:
+        if user_id is None:
+            return ModeState()
+        raw = self.settings.value(user_id, self.KEY)
+        if not isinstance(raw, dict):
+            return ModeState()
+        try:
+            state = ModeState(
+                Mode(raw["mode"]),
+                raw["source"] if raw.get("source") in SOURCES else "default",
+                float(raw.get("since") or 0.0),
+                float(raw["until"]) if raw.get("until") is not None else None,
+            )
+        except (KeyError, TypeError, ValueError):
+            return ModeState()
+        return state.current(self.clock())
+
+    def set(self, user_id: int, mode: Mode, source: str, until: float | None = None) -> ModeState:
+        if source not in SOURCES:
+            raise ValueError(f"unknown mode source {source!r}")
+        state = ModeState(mode, source, self.clock(), until if source == "context" else None)
+        self.settings.set(
+            user_id,
+            self.KEY,
+            {"mode": mode.value, "source": source, "since": state.since, "until": state.until},
+        )
+        return state
+
+    def suggest(self, user_id: int, mode: Mode, until: float) -> ModeState | None:
+        """A context change: made only when the person has not chosen a mode themselves."""
+        if not self.get(user_id).allows_context():
+            return None
+        return self.set(user_id, mode, "context", until)
