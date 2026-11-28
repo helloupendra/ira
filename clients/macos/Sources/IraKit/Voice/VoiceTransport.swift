@@ -25,6 +25,8 @@ public enum TalkEvent: Equatable, Sendable {
     case say(turn: Int, seq: Int, text: String)
     /// A proposed action: Tier 2 needs a yes, Tier 3 the PIN in the Ira app.
     case action(turn: Int, action: JSONValue)
+    /// The message switched the mode ("Ira, kaam shuru"): show it now. Comes just before `done`.
+    case mode(IraMode)
     /// The answer is complete.
     case done(turn: Int, text: String)
     /// No more audio for this turn (barge-in or stop).

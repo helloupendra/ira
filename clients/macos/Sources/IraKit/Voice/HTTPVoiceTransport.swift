@@ -184,6 +184,7 @@ public final class HTTPVoiceTransport: VoiceTransport, @unchecked Sendable {
                         if full.isEmpty { splitter.feed(final).forEach(say) }
                         if let rest = splitter.flush() { say(rest) }
                     }
+                    if let mode = event["mode"]?.stringValue.flatMap(IraMode.init(rawValue:)) { emit(.mode(mode)) }
                     emit(.done(turn: turn, text: final.isEmpty ? full : final))
                 default:
                     break

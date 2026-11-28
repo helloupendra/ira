@@ -41,8 +41,6 @@ public struct Receipts: Sendable {
 
     /// "files find · 0.4 s"
     public static func line(_ tool: String, seconds: TimeInterval) -> String {
-        let name = tool.replacingOccurrences(of: "_", with: " ")
-        let time = seconds < 10 ? String(format: "%.1f s", max(seconds, 0)) : "\(Int(seconds.rounded())) s"
-        return "\(name) · \(time)"
+        "\(tool.replacingOccurrences(of: "_", with: " ")) · \(time(seconds))"
     }
 }

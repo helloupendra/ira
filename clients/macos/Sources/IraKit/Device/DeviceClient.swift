@@ -89,6 +89,12 @@ public final class DeviceClient: @unchecked Sendable {
     public var onWelcome: @Sendable (String?, String?) -> Void = { _, _ in }
     /// A change in the person's Drop, from another of their devices.
     public var onDrop: @Sendable (DropFrame) -> Void = { _ in }
+    /// The person's mode changed elsewhere.
+    public var onMode: @Sendable (ModeState) -> Void = { _ in }
+    /// The context offers a mode.
+    public var onModeSuggestion: @Sendable (ModeSuggestion) -> Void = { _ in }
+    /// An event from one of the person's devices.
+    public var onEvent: @Sendable (DeviceEvent) -> Void = { _ in }
     /// A server's welcome said it takes more tools than the hello may offer so far.
     public var onToolLimit: @Sendable (Int) -> Void = { _ in }
     private let log: IraLog
@@ -489,6 +495,13 @@ public final class DeviceClient: @unchecked Sendable {
                 onState(.connected(deviceID: deviceID, skills: skills))
             case .drop(let change):
                 onDrop(change)
+            case .mode(let state):
+                log.info("mode now \(state.mode.rawValue) (\(state.source))")
+                onMode(state)
+            case .modeSuggestion(let offer):
+                onModeSuggestion(offer)
+            case .event(let event):
+                onEvent(event)
             case .error(let reason):
                 log.warning("the server said: \(reason)")
             case .welcome, .pong, .other:
