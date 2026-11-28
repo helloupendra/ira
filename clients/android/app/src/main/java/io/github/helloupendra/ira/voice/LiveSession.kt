@@ -12,6 +12,7 @@ import io.github.helloupendra.ira.core.EnergyVad
 import io.github.helloupendra.ira.core.Live
 import io.github.helloupendra.ira.core.LiveProtocol
 import io.github.helloupendra.ira.core.MicSilence
+import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.Steps
 import io.github.helloupendra.ira.core.Pairing
 import io.github.helloupendra.ira.net.IraLog
@@ -47,7 +48,12 @@ data class CallUi(
     val askedAt: Double? = null,
     /** The tools of the answer on its way done so far, as receipts ("web search · 1.2 s"). */
     val stepsDone: List<String> = emptyList(),
+    /** The last answer's tools and seconds, once it is complete (Kaam's ANSWER pane). */
+    val answered: Answered? = null,
 )
+
+/** How the last answer was made: [tools] used, in [seconds] from the question to its end. */
+data class Answered(val tools: Int, val seconds: Double)
 
 enum class CallStatus { Off, Connecting, Listening, Hearing, Thinking, Speaking, Reconnecting, Ended }
 
@@ -67,6 +73,8 @@ class LiveSession(
     private val onConversation: (String) -> Unit,
     /** The call ended: why (null when the person hung up), and whether live calls cannot work here. */
     private val onEnded: (reason: String?, unavailable: Boolean) -> Unit,
+    /** A turn ended; with the mode it switched to when the server says so. */
+    private val onTurnDone: (IraMode?) -> Unit = {},
 ) : SentencePlayer.Listener, Conversation {
     private val main = Handler(Looper.getMainLooper())
     private val state = MutableStateFlow(CallUi(status = CallStatus.Connecting, mode = TalkMode.LIVE))
@@ -270,7 +278,7 @@ class LiveSession(
                     transcript.dropYours(key(it) + ":you")
                 }
                 toolStarted = null
-                state.update { it.copy(caption = "", step = Steps.THINKING, askedAt = nowMs(), stepsDone = emptyList()) }
+                state.update { it.copy(caption = "", step = Steps.THINKING, askedAt = nowMs(), stepsDone = emptyList(), answered = null) }
                 transcript.add(Transcript.Line(key(message.turn) + ":you", false, message.text))
             }
             is Live.Tool -> {
@@ -287,8 +295,9 @@ class LiveSession(
             is Live.Delta -> transcript.ira(key(message.turn)) { it.copy(text = it.text + message.text) }
             is Live.Done -> {
                 transcript.ira(key(message.turn)) { it.copy(text = message.text.ifBlank { it.text }, messageId = message.messageId) }
-                state.update { it.copy(step = null, askedAt = null, stepsDone = emptyList()) }
+                state.update { it.copy(step = null, askedAt = null, stepsDone = emptyList(), answered = answered(it)) }
                 quietTimer()
+                onTurnDone(message.mode)
             }
             is Live.Interrupted -> {
                 transcript.stopped(key(message.turn))
@@ -472,6 +481,9 @@ class LiveSession(
 
     /** Turns restart at 1 on each connection and each call: both numbers keep lines apart. */
     private fun key(turn: Int) = lineKey(call, generation, turn)
+
+    /** The answer just finished: its tools and seconds, when the question's time is known. */
+    private fun answered(ui: CallUi): Answered? = ui.askedAt?.let { Answered(ui.stepsDone.size, (nowMs() - it) / 1000) }
 
     companion object {
         const val MIC_BUSY =

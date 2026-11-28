@@ -21,6 +21,7 @@ import io.github.helloupendra.ira.store.Settings
 import io.github.helloupendra.ira.device.DeviceLink
 import io.github.helloupendra.ira.device.LinkState
 import io.github.helloupendra.ira.drop.DropBox
+import io.github.helloupendra.ira.modes.ModeKeeper
 import io.github.helloupendra.ira.service.ConversationService
 import io.github.helloupendra.ira.tools.PhoneState
 import io.github.helloupendra.ira.tools.PhoneTools
@@ -55,6 +56,10 @@ class IraApp : Application() {
 
     /** The person's Drop, as this phone knows it. */
     lateinit var drop: DropBox
+        private set
+
+    /** Sukoon, Kaam or Market: what the talk screen looks like, kept with the server. */
+    lateinit var modes: ModeKeeper
         private set
 
     private val main = Handler(Looper.getMainLooper())
@@ -176,6 +181,7 @@ class IraApp : Application() {
         secrets = SecretStore(this)
         tools = PhoneTools(this)
         drop = DropBox(this)
+        modes = ModeKeeper({ settings.server }, { secrets.token() })
         skills.value = settings.skillsOn
         themeChoice.value = ThemeChoice.from(settings.theme)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
@@ -335,6 +341,7 @@ class IraApp : Application() {
                     if (call.value is PhoneSession) call.value = null
                 },
                 notice = notice,
+                onMode = { modes.told(it) },
             )
         ended.value = null
         call.value = session
@@ -369,6 +376,7 @@ class IraApp : Application() {
                         phone(LiveSession.NO_LIVE)?.startListening()
                     }
                 },
+                onTurnDone = { modes.turnDone(it) },
             )
         ended.value = null
         call.value = session
@@ -420,7 +428,12 @@ class IraApp : Application() {
                 },
                 onEvent = ::showEvent,
                 onDrop = { drop.onFrame(it) },
-                onConnected = { drop.catchUp() },
+                onConnected = {
+                    drop.catchUp()
+                    modes.returned()
+                },
+                onMode = { modes.onMode(it) },
+                onSuggestion = { modes.onSuggestion(it) },
             )
         link = created
         mirror?.cancel()
@@ -429,6 +442,7 @@ class IraApp : Application() {
     }
 
     private fun showEvent(event: DeviceFrame.Event) {
+        modes.onEvent(event)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(EVENTS, "Ira's news", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

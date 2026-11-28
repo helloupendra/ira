@@ -14,6 +14,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import io.github.helloupendra.ira.core.AskStream
+import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.SentenceAudio
 import io.github.helloupendra.ira.core.ServerInfo
 import io.github.helloupendra.ira.core.Steps
@@ -46,6 +47,8 @@ class PhoneSession(
     private val onConversation: (String) -> Unit,
     private val onEnded: (String?) -> Unit,
     notice: String? = null,
+    /** The reply switched the mode ("Ira, kaam shuru"): switch at once. */
+    private val onMode: (IraMode) -> Unit = {},
 ) : Conversation, SentencePlayer.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val state = MutableStateFlow(CallUi(status = CallStatus.Listening, assistant = info?.name ?: "Ira", mode = TalkMode.TEXT, notice = notice))
@@ -89,7 +92,7 @@ class PhoneSession(
         current = key
         toolStarted = null
         state.update {
-            it.copy(status = CallStatus.Thinking, notice = null, caption = "", step = Steps.THINKING, askedAt = nowMs(), stepsDone = emptyList())
+            it.copy(status = CallStatus.Thinking, notice = null, caption = "", step = Steps.THINKING, askedAt = nowMs(), stepsDone = emptyList(), answered = null)
         }
         val speakAnswer = voice
         var accepted = false
@@ -165,8 +168,12 @@ class PhoneSession(
             is AskStream.Event.Done -> {
                 if (event.conversationId.isNotBlank()) onConversation(event.conversationId)
                 transcript.ira(key) { it.copy(text = event.text.ifBlank { it.text }, messageId = event.messageId) }
-                state.update { it.copy(step = null, askedAt = null, stepsDone = emptyList()) }
+                state.update { ui ->
+                    val answered = ui.askedAt?.let { Answered(ui.stepsDone.size, (nowMs() - it) / 1000) }
+                    ui.copy(step = null, askedAt = null, stepsDone = emptyList(), answered = answered)
+                }
                 busy = false
+                event.mode?.let(onMode)
                 if (speakAnswer && voice && event.text.isNotBlank()) speak(event.text) else idle()
             }
         }
