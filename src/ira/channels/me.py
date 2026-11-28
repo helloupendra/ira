@@ -24,6 +24,8 @@ from ira.channels.schemas import (
     DataDeleted,
     DataDeleteRequest,
     GrantView,
+    ModeUpdate,
+    ModeView,
     MySettings,
     MySettingsUpdate,
     OkResponse,
@@ -31,6 +33,7 @@ from ira.channels.schemas import (
     WebSearchState,
 )
 from ira.devices.store import SKILLS
+from ira.modes import Mode, ModeState
 from ira.runtime import Runtime
 from ira.usersettings import (
     DEFAULT_WAKE_PHRASE,
@@ -76,6 +79,37 @@ def my_settings(runtime: Runtime, user_id: int) -> MySettings:
         ),
         timezone=prefs.timezone,
     )
+
+
+def mode_view(state: ModeState) -> ModeView:
+    return ModeView(
+        mode=state.mode.value,
+        source=state.source,
+        since=state.since or None,
+        until=state.until,
+    )
+
+
+@router.get("/v1/me/mode", response_model=ModeView, summary="Your Ira's mode now")
+def get_my_mode(
+    principal: Principal = Depends(require("ask")), runtime: Runtime = Depends(get_runtime)
+) -> ModeView:
+    return mode_view(runtime.assistant.modes.get(principal.user.id))
+
+
+@router.put(
+    "/v1/me/mode",
+    response_model=ModeView,
+    summary="Switch your Ira's mode: market, kaam or sukoon",
+)
+def set_my_mode(
+    body: ModeUpdate,
+    principal: Principal = Depends(require("ask")),
+    runtime: Runtime = Depends(get_runtime),
+) -> ModeView:
+    # A switch changes how Ira talks and alerts, never what needs a yes, so a device's
+    # ask token may make it.
+    return mode_view(runtime.assistant.modes.set(principal.user.id, Mode(body.mode), "hand"))
 
 
 @router.get("/v1/me/settings", response_model=MySettings, summary="Your own assistant's settings")

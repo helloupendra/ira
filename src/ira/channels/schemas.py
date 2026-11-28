@@ -1086,6 +1086,26 @@ class WebSearchState(BaseModel):
     news_ready: bool = Field(description="The server reads news feeds, so news_search can answer.")
 
 
+class ModeView(BaseModel):
+    """Your Ira's mode now, and who set it (docs/design/modes.md)."""
+
+    mode: Literal["market", "kaam", "sukoon"]
+    source: Literal["voice", "hand", "context", "default"] = Field(
+        description="voice: you said it; hand: a client's switcher; context: a suggestion "
+        "you accepted; default: never changed."
+    )
+    since: float | None = Field(default=None, description="When it was set, Unix seconds.")
+    until: float | None = Field(
+        default=None, description="When a context mode ends; null: until you change it."
+    )
+
+
+class ModeUpdate(BaseModel):
+    """Switch your Ira's mode."""
+
+    mode: Literal["market", "kaam", "sukoon"]
+
+
 class MySettingsUpdate(BaseModel):
     """Send only what changes; null goes back to the default."""
 
