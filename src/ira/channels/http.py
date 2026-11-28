@@ -34,6 +34,7 @@ from ira.channels import (
     drop,
     learning,
     live,
+    market,
     me,
     my_tokens,
     reports,
@@ -717,6 +718,7 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
     app.include_router(approvals.router)
     app.include_router(approvals.keys)
     app.include_router(drop.router)
+    app.include_router(market.router)
     devices.mask_tokens_in_logs()
 
     @app.get("/pair", include_in_schema=False)

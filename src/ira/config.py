@@ -270,6 +270,17 @@ class SearchConfig(_Strict):
     news: NewsConfig = Field(default_factory=NewsConfig)
 
 
+class MarketConfig(_Strict):
+    """A read-only price feed for Market mode (docs/design/modes.md), e.g. OpenFNO's widget
+    feed. Its JSON goes to the person's clients unchanged. Off without a URL."""
+
+    url: str | None = None
+    # The feed's key, in .env; empty: the feed needs none.
+    key_env: str | None = "IRA_MARKET_KEY"
+    key_header: str = "X-Widget-Key"
+    cache_seconds: float = Field(default=3.0, ge=0.5, le=60)
+
+
 class Settings(_Strict):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     data_dir: Path = Path("data")
@@ -279,6 +290,7 @@ class Settings(_Strict):
     channels: ChannelsConfig = Field(default_factory=ChannelsConfig)
     actions: ActionsConfig = Field(default_factory=ActionsConfig)
     search: SearchConfig = Field(default_factory=SearchConfig)
+    market: MarketConfig = Field(default_factory=MarketConfig)
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
     drop: DropConfig = Field(default_factory=DropConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)

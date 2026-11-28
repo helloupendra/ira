@@ -39,7 +39,7 @@ from ira.language import detect, in_dutch, written_in_latin
 from ira.models.base import ChatResponse, Message, StreamDone, TextDelta, ToolCall
 from ira.models.gateway import Gateway, GatewayError
 from ira.models.leaked import MarkupGate, before_markup, recover
-from ira.modes import ModeKeeper, confirmation, prompt_lines, switch_request
+from ira.modes import ModeKeeper, ModeState, confirmation, prompt_lines, switch_request
 from ira.promises import (
     PromiseGate,
     asks_about_mail,
@@ -260,6 +260,7 @@ class Reply:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     model: str | None = None
     message_id: int | None = None
+    mode: str | None = None  # the mode this turn switched to, if it was a switch
 
     def public(self) -> dict[str, Any]:
         return {
@@ -270,6 +271,7 @@ class Reply:
             "tool_calls": self.tool_calls,
             "model": self.model,
             "message_id": self.message_id,
+            "mode": self.mode,
         }
 
 
@@ -433,6 +435,9 @@ class Assistant:
         self.clock: Callable[[], float] = time.time  # for the time in the prompt
         # Market, Kaam or Sukoon: how Ira talks to each person right now (docs/design/modes.md).
         self.modes = ModeKeeper(self.user_settings, clock=lambda: self.clock())
+        # Told of a switch made in a conversation, so every device and the web app follow it.
+        # Called with the person, the new state and the device that asked (None: not a device).
+        self.on_mode: Callable[[int, ModeState, int | None], Awaitable[None]] | None = None
         # The businesses the person works with, as they described them.
         self.businesses: Callable[[int | None], list[str]] | None = None
         # What the person's devices can do but they have not switched on, one line a device.
@@ -625,6 +630,7 @@ class Assistant:
                 reply.model = event.get("model")
                 reply.text = event["text"]
                 reply.message_id = event.get("message_id")
+                reply.mode = event.get("mode")
         if not reply.text:
             reply.text = "".join(parts)
         return reply
@@ -661,10 +667,15 @@ class Assistant:
                 text, names=(name, f"hey {name}", "ira", "hey ira", "इरा", "हे इरा")
             )
             if requested is not None:
-                self.modes.set(user_id, requested, "voice")
+                state = self.modes.set(user_id, requested, "voice")
+                if self.on_mode is not None:
+                    try:
+                        await self.on_mode(user_id, state, device_id)
+                    except Exception:  # the switch stands; only the other devices hear late
+                        log.exception("telling the devices of a mode switch failed")
                 message = confirmation(requested)
                 yield {"type": "delta", "text": message}
-                yield {"type": "done", "text": message, "model": None}
+                yield {"type": "done", "text": message, "model": None, "mode": requested.value}
                 return
 
         self.conversations.ensure(conversation_id, channel=channel, user_id=user_id)
