@@ -24,6 +24,7 @@ from ira.channels.schemas import (
     DataDeleted,
     DataDeleteRequest,
     GrantView,
+    ModeDaily,
     ModeUpdate,
     ModeView,
     MySettings,
@@ -81,12 +82,13 @@ def my_settings(runtime: Runtime, user_id: int) -> MySettings:
     )
 
 
-def mode_view(state: ModeState) -> ModeView:
+def mode_view(state: ModeState, daily: bool = False) -> ModeView:
     return ModeView(
         mode=state.mode.value,
         source=state.source,
         since=state.since or None,
         until=state.until,
+        market_daily=daily,
     )
 
 
@@ -94,7 +96,8 @@ def mode_view(state: ModeState) -> ModeView:
 def get_my_mode(
     principal: Principal = Depends(require("ask")), runtime: Runtime = Depends(get_runtime)
 ) -> ModeView:
-    return mode_view(runtime.assistant.modes.get(principal.user.id))
+    modes = runtime.assistant.modes
+    return mode_view(modes.get(principal.user.id), modes.daily(principal.user.id))
 
 
 @router.put(
@@ -109,9 +112,25 @@ async def set_my_mode(
 ) -> ModeView:
     # A switch changes how Ira talks and alerts, never what needs a yes, so a device's
     # ask token may make it.
-    state = runtime.assistant.modes.set(principal.user.id, Mode(body.mode), "hand")
+    modes = runtime.assistant.modes
+    state = modes.set(principal.user.id, Mode(body.mode), "hand")
     await runtime.mode_changed(principal.user.id, state, except_device=principal.device_id)
-    return mode_view(state)
+    return mode_view(state, modes.daily(principal.user.id))
+
+
+@router.put(
+    "/v1/me/mode/daily",
+    response_model=ModeView,
+    summary="Roz khud karo: Market mode by itself at each open, until the close",
+)
+def set_my_daily_mode(
+    body: ModeDaily,
+    principal: Principal = Depends(require("ask")),
+    runtime: Runtime = Depends(get_runtime),
+) -> ModeView:
+    modes = runtime.assistant.modes
+    modes.set_daily(principal.user.id, body.market)
+    return mode_view(modes.get(principal.user.id), body.market)
 
 
 @router.get("/v1/me/settings", response_model=MySettings, summary="Your own assistant's settings")

@@ -1106,12 +1106,20 @@ class ModeView(BaseModel):
     until: float | None = Field(
         default=None, description="When a context mode ends; null: until you change it."
     )
+    market_daily: bool = Field(
+        default=False,
+        description="Roz khud karo: Market mode comes on by itself at each open, until the close.",
+    )
 
 
 class ModeUpdate(BaseModel):
     """Switch your Ira's mode."""
 
     mode: Literal["market", "kaam", "sukoon"]
+
+
+class ModeDaily(BaseModel):
+    market: bool = Field(description="True: Market mode at every open by itself (Roz khud karo).")
 
 
 class MySettingsUpdate(BaseModel):
