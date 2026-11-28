@@ -1,6 +1,6 @@
 """The web app's modes (plain JavaScript, no build step), run in Node with a browser's parts
-stubbed: Ira opens in Sukoon, a switch reaches the server, and Market shows only what the
-price feed sent."""
+stubbed: Ira opens in Sukoon, a switch reaches the server, an offer changes nothing until it
+is answered, and Market shows only what the price feed sent."""
 
 from __future__ import annotations
 

@@ -810,14 +810,16 @@ const IraPersonal = (() => {
       }
     });
     events.addEventListener("open", dropCatchUp);
-    // Another device, or the person's own words elsewhere, changed the mode.
-    events.addEventListener("mode", (message) => {
-      try {
-        if (typeof IraModes !== "undefined") IraModes.pushed(JSON.parse(message.data));
-      } catch {
-        /* not a frame this app knows */
-      }
-    });
+    // Another device, or the person's own words elsewhere, changed the mode; or Ira offers one.
+    for (const [kind, take] of [["mode", "pushed"], ["mode_suggestion", "suggested"]]) {
+      events.addEventListener(kind, (message) => {
+        try {
+          if (typeof IraModes !== "undefined") IraModes[take](JSON.parse(message.data));
+        } catch {
+          /* not a frame this app knows */
+        }
+      });
+    }
   }
 
   // A learning question in the chat: answer it there.

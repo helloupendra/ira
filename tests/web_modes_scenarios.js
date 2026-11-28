@@ -32,7 +32,7 @@ function element(extra = {}) {
 
 // A page signed in as someone who may ask, and a server that answers as `server` says.
 function open({ permissions = ["ask"], server = {} } = {}) {
-  const world = { calls: [], said: [], status: [], timers: [], mode: server.mode || "market" };
+  const world = { calls: [], said: [], status: [], timers: [], mode: server.mode || "market", daily: false };
   const buttons = ["sukoon", "kaam", "market"].map((mode) => element({ dataset: { mode } }));
   const slots = Object.fromEntries(KEYS.map((key) => [key, { ...element(), value: element(), change: element() }]));
   const page = {
@@ -43,25 +43,32 @@ function open({ permissions = ["ask"], server = {} } = {}) {
     "#mode-hud": element({ hidden: true, label: element(), mark: element() }),
     "#mode-switch": element({ hidden: true, querySelectorAll: () => buttons }),
     "#mode-chip": element({ hidden: true }),
+    "#mode-offer": element({ hidden: true, words: element(), daily: element({ hidden: true }) }),
+    "#mode-daily": element({ hidden: true }),
+    "#mode-daily-toggle": element({ checked: false }),
     'meta[name="theme-color"]': element(),
   };
   const $ = (selector, root) => {
     if (root === page["#mode-hud"]) return selector === "span" ? root.label : root.mark;
+    if (root === page["#mode-offer"]) return selector === ".mode-offer-text" ? root.words : root.daily;
     if (root) return selector === "b" ? root.value : root.change;
     const reading = /data-reading="(\w+)"/.exec(selector);
     return reading ? slots[reading[1]] : page[selector];
   };
   const answer = (status, body) => ({ ok: status < 300, status, json: async () => body });
   const api = async (address, { method = "GET", json } = {}) => {
-    world.calls.push(`${method} ${address}${json ? ` ${json.mode}` : ""}`);
-    if (server.down) throw new Error("unreachable");
+    world.calls.push(`${method} ${address}${json ? ` ${json.mode ?? json.market}` : ""}`);
+    if (address === "/v1/me/mode/daily") {
+      if (!server.refuses) world.daily = json.market;
+      return answer(server.refuses ? 500 : 200, {});
+    }
     if (address === "/v1/me/market") return server.feed ? answer(200, server.feed) : answer(404, {});
     if (server.missing) return answer(404, {});
     if (method === "PUT") {
       if (server.refuses) return answer(500, {});
       world.mode = json.mode;
     }
-    return answer(200, { mode: world.mode, source: "hand", since: 1, until: null });
+    return answer(200, { mode: world.mode, source: "hand", since: 1, until: null, market_daily: world.daily });
   };
   const root = element();
   const sandbox = {
@@ -90,7 +97,11 @@ function open({ permissions = ["ask"], server = {} } = {}) {
     page["#mode-switch"].handlers.click({ target: { closest: () => buttons.find((b) => b.dataset.mode === mode) } });
     await world.settle();
   };
-  world.asked = () => world.calls.filter((call) => call.includes("/v1/me/mode")).length; // of the mode, not the price feed
+  world.asked = () => world.calls.filter((call) => call.split(" ")[1] === "/v1/me/mode").length; // of the mode, not the price feed
+  world.answer = async (which) => {
+    page["#mode-offer"].handlers.click({ target: { closest: () => ({ dataset: { answer: which } }) } });
+    await world.settle();
+  };
   world.pressed = () => buttons.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.mode);
   return world;
 }
@@ -182,6 +193,54 @@ const scenarios = {
     await world.settle();
     assert.equal(world.asked(), before + 1);
     assert.equal(world.root.dataset.mode, "kaam");
+  },
+
+  "an offer shows the server's words and changes nothing until it is answered": async () => {
+    const world = open();
+    await world.settle();
+    const offer = world.page["#mode-offer"];
+    const text = "Market khulne wala hai. Market mode on karun?";
+    world.modes.suggested({ type: "mode_suggestion", mode: "market", text, daily: false });
+    assert.equal(offer.hidden, false);
+    assert.equal(offer.words.textContent, text);
+    assert.equal(offer.daily.hidden, true); // "Roz khud karo" only when the server offers it
+    assert.equal(world.root.dataset.mode, "sukoon");
+    await world.answer("no"); // Abhi nahi
+    assert.equal(offer.hidden, true);
+    assert.equal(world.root.dataset.mode, "sukoon");
+    world.modes.suggested({ type: "mode_suggestion", mode: "market", text, daily: false });
+    await world.answer("yes"); // Haan
+    assert.equal(world.root.dataset.mode, "market");
+    assert.equal(world.mode, "market");
+    // An offer of the mode already on, or one with no words, shows nothing.
+    world.modes.suggested({ type: "mode_suggestion", mode: "market", text, daily: false });
+    world.modes.suggested({ type: "mode_suggestion", mode: "kaam", daily: false });
+    assert.equal(offer.hidden, true);
+  },
+
+  "Roz khud karo switches now and every trading morning; Settings can turn that off": async () => {
+    const world = open();
+    await world.settle();
+    const toggle = world.page["#mode-daily-toggle"];
+    assert.equal(world.page["#mode-daily"].hidden, false); // the server said how it is set
+    assert.equal(toggle.checked, false);
+    world.modes.suggested({ type: "mode_suggestion", mode: "market", text: "Market mode on karun?", daily: true });
+    assert.equal(world.page["#mode-offer"].daily.hidden, false);
+    await world.answer("daily");
+    assert.ok(world.calls.includes("PUT /v1/me/mode/daily true"));
+    assert.ok(world.calls.includes("PUT /v1/me/mode market"));
+    assert.equal(world.root.dataset.mode, "market");
+    assert.equal(toggle.checked, true);
+    toggle.checked = false; // switched off in Settings
+    toggle.handlers.change();
+    await world.settle();
+    assert.equal(world.daily, false);
+    world.server.refuses = true; // and when the server will not take it, the switch goes back
+    toggle.checked = true;
+    toggle.handlers.change();
+    await world.settle();
+    assert.equal(toggle.checked, false);
+    assert.deepEqual(world.status, ["Couldn't change the daily switch to Market mode."]);
   },
 
   "the price feed is asked only in Market, and shows only what it sent": async () => {
