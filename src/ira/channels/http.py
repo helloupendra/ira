@@ -643,6 +643,10 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
             tasks.append(asyncio.create_task(scheduler.run(), name="ira-learning"))
         if start_channels:
             tasks.append(asyncio.create_task(_clean_up(runtime), name="ira-clean-up"))
+        if start_channels and runtime.market is not None:
+            from ira.marketday import MarketDay
+
+            tasks.append(asyncio.create_task(MarketDay(runtime).run(), name="ira-market-day"))
         if start_channels and runtime.settings.channels.telegram.enabled:
             from ira.channels.telegram import drop_notifier, event_notifier, start_telegram
 
