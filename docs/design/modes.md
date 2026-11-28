@@ -28,6 +28,9 @@ Highest priority first:
 
 ## Rules no mode breaks
 
+- **Ira always opens in Sukoon.** Opening a client starts it calm, whatever mode it was
+  closed in; it tells the server so (`PUT /v1/me/mode` with `sukoon`). Market and Kaam last
+  until the person changes them or closes the client.
 - The person's own choice sticks: context never overrides it.
 - Urgent alerts (a stop hit, a server down) reach the person in every mode.
 - Approvals for money, trades, pushes and deploys appear in every mode and are never
