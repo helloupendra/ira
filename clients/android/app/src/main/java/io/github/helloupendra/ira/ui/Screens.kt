@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,7 +70,16 @@ fun IraScreens(app: IraApp, talkRequests: Int, dropRequests: Int = 0) {
     var paired by remember { mutableStateOf(app.paired) }
     var screen by remember { mutableStateOf(Screen.Talk) }
     LaunchedEffect(dropRequests) { if (dropRequests > 0 && paired) screen = Screen.Drop }
+    // The talk screen takes its mode's look, to the edges; the other screens the person's theme.
+    val mode by app.modes.mode.collectAsState()
+    val choice by app.theme.collectAsState()
+    val talking = paired && screen == Screen.Talk
+    SystemBars(if (talking) ModeLook.dark(mode) else choice.dark(isSystemInDarkTheme()))
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        if (talking) {
+            TalkScreen(app, talkRequests, onSkills = { screen = Screen.Skills }, onSettings = { screen = Screen.Settings }, onDrop = { screen = Screen.Drop })
+            return@Surface
+        }
         Column(Modifier.safeDrawingPadding()) {
             if (!paired) {
                 PairScreen(app) {
@@ -80,8 +90,7 @@ fun IraScreens(app: IraApp, talkRequests: Int, dropRequests: Int = 0) {
             }
             BackHandler(enabled = screen != Screen.Talk) { screen = Screen.Talk }
             when (screen) {
-                Screen.Talk ->
-                    TalkScreen(app, talkRequests, onSkills = { screen = Screen.Skills }, onSettings = { screen = Screen.Settings }, onDrop = { screen = Screen.Drop })
+                Screen.Talk -> Unit
                 Screen.Skills -> SkillsScreen(app, onBack = { screen = Screen.Talk })
                 Screen.Settings ->
                     SettingsScreen(app, onBack = { screen = Screen.Talk }, onApprovals = { screen = Screen.Approvals }, onUnpaired = {
@@ -208,7 +217,7 @@ fun SettingsScreen(app: IraApp, onBack: () -> Unit, onApprovals: () -> Unit, onU
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Section("Appearance", note = "System follows the light or dark setting of your phone.") {
+            Section("Appearance", note = "For these screens: System follows the light or dark setting of your phone. The talk screen takes the look of Ira's mode.") {
                 SegmentedPill(
                     options = ThemeChoice.entries.map { it.label },
                     selected = ThemeChoice.entries.indexOf(theme),
@@ -216,6 +225,7 @@ fun SettingsScreen(app: IraApp, onBack: () -> Unit, onApprovals: () -> Unit, onU
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                 )
             }
+            MarketDailyRow(app)
             Section("This phone") {
                 ItemRow("Your Ira", server)
                 switched?.let {
@@ -395,4 +405,20 @@ private fun PairAnotherDialog(app: IraApp, onPaired: (server: String, forgotOld:
         },
         dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text("Cancel") } },
     )
+}
+
+/** Roz khud karo, when the person's Ira offers it: Market mode by itself at each open. */
+@Composable
+private fun MarketDailyRow(app: IraApp) {
+    val daily by app.modes.marketDaily.collectAsState()
+    val on = daily ?: return
+    var busy by remember { mutableStateOf(false) }
+    Section("Modes", note = "Ira opens in Sukoon. Switch with the three shapes at the foot of the talk screen, or say \u201cIra, market mode\u201d, \u201cIra, kaam shuru\u201d or \u201cIra, sukoon\u201d.") {
+        ItemRow("Market mode at each open", "Roz khud karo: on trading days Market mode comes on by itself at the open, until the close.") {
+            IraSwitch(on, onCheckedChange = { wanted ->
+                busy = true
+                app.modes.setDaily(wanted) { busy = false }
+            }, enabled = !busy)
+        }
+    }
 }

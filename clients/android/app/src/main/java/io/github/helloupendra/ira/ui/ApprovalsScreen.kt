@@ -183,18 +183,3 @@ private fun FingerprintCard(app: IraApp, onMessage: (String?) -> Unit) {
       }
     }
 }
-
-/** The banner while this phone's approval window is open, with Stop. */
-@Composable
-fun ApprovalBanner(app: IraApp, windowId: String, secondsLeft: Long) {
-    val text = Approvals.banner(secondsLeft) ?: return
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, modifier = Modifier.weight(1f))
-            TextButton(onClick = { app.stopApproval(windowId) }) { Text("Stop") }
-        }
-    }
-}
