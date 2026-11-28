@@ -102,14 +102,16 @@ def get_my_mode(
     response_model=ModeView,
     summary="Switch your Ira's mode: market, kaam or sukoon",
 )
-def set_my_mode(
+async def set_my_mode(
     body: ModeUpdate,
     principal: Principal = Depends(require("ask")),
     runtime: Runtime = Depends(get_runtime),
 ) -> ModeView:
     # A switch changes how Ira talks and alerts, never what needs a yes, so a device's
     # ask token may make it.
-    return mode_view(runtime.assistant.modes.set(principal.user.id, Mode(body.mode), "hand"))
+    state = runtime.assistant.modes.set(principal.user.id, Mode(body.mode), "hand")
+    await runtime.mode_changed(principal.user.id, state, except_device=principal.device_id)
+    return mode_view(state)
 
 
 @router.get("/v1/me/settings", response_model=MySettings, summary="Your own assistant's settings")

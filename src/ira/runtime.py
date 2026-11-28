@@ -23,12 +23,15 @@ from ira.learning.learner import Learner
 from ira.learning.people import people_tools
 from ira.learning.reminders import reminder_tools
 from ira.learning.service import LearningService
+from ira.market import MarketFeed
 from ira.models.anthropic import AnthropicProvider
 from ira.models.base import ChatProvider
 from ira.models.fake import RouterProvider
 from ira.models.gateway import Gateway, Price
 from ira.models.http import Auth, BearerAuth, HeaderKeyAuth, HttpClient, NoAuth
 from ira.models.openai_compat import OpenAICompatProvider
+from ira.modes import ModeState
+from ira.modes import frame as mode_frame
 from ira.overrides import DEFAULT_VOICES
 from ira.search import Search
 from ira.store import Store
@@ -85,6 +88,8 @@ class Runtime:
     hub: DeviceHub | None = None
     # Web and news search, for the people who switched them on.
     search: Search | None = None
+    # The price feed behind Market mode; None when ira.yaml sets none.
+    market: MarketFeed | None = None
     # What each person let Ira notice about their day, and what it learned.
     learning: LearningService | None = None
     learner: Learner | None = None
@@ -109,6 +114,14 @@ class Runtime:
             self.hub = DeviceHub(Devices(self.store))
         if self.search is None:
             self.search = Search(self.settings.search)
+        market = self.settings.market
+        if self.market is None and market.url:
+            self.market = MarketFeed(
+                market.url,
+                secret(market.key_env, purpose="the market feed"),
+                key_header=market.key_header,
+                seconds=market.cache_seconds,
+            )
         if self.learning is None:
             hub = self.hub
             self.learning = LearningService(
@@ -191,6 +204,10 @@ class Runtime:
                 zone_for=lambda user_id: self.learner.zone(user_id) if self.learner else None,
             )
         self.hub.welcome_extra = self._welcome
+        if self.assistant.on_mode is None:
+            self.assistant.on_mode = lambda user_id, state, device_id: self.mode_changed(
+                user_id, state, except_device=device_id
+            )
 
     async def _run_personal_action(self, pending: Any) -> Any:
         """A confirmed action of the person's own tool, found again by its name."""
@@ -280,6 +297,17 @@ class Runtime:
             )
         if covered(pending.tool, skill):
             self.approvals.open(pending.user_id, pending.device_id, pending.id)
+
+    async def mode_changed(
+        self, user_id: int, state: ModeState, *, except_device: int | None = None
+    ) -> None:
+        """Tell the person's devices and web app that the mode changed, so all of them follow
+        (not the device that changed it: it has already)."""
+        if self.hub is None:
+            return
+        message = mode_frame(state)
+        await self.hub.send_to_person(user_id, message, except_device=except_device)
+        self.hub.tell_listeners(user_id, message, kind="mode")
 
     async def drop_changed(
         self, user_id: int, frame: dict[str, Any], *, except_device: int | None = None
@@ -485,6 +513,8 @@ class Runtime:
             await self.connectors.close()
         if self.search is not None:
             await self.search.aclose()
+        if self.market is not None:
+            await self.market.aclose()
         close = getattr(self.telegram_api, "aclose", None)
         if close is not None:
             await close()

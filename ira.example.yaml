@@ -159,3 +159,11 @@ search:
     feeds: []
     # feeds:
     #   - { name: Example News, url: https://news.example.com/rss }
+
+# Market mode's prices (docs/design/modes.md): a read-only feed whose JSON the
+# clients draw as it is, polled through GET /v1/me/market. Off without a url.
+# market:
+#   url: https://prices.example.com/api/widget/quotes
+#   key_env: IRA_MARKET_KEY        # the feed's key, in .env  # pragma: allowlist secret
+#   key_header: X-Widget-Key
+#   cache_seconds: 3
