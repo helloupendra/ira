@@ -42,6 +42,7 @@ class LiveProtocolTest {
             LiveProtocol.parse("""{"type": "audio", "turn": 3, "seq": 0, "text": "Theek hai.", "format": "mp3", "bytes": 5321}"""),
         )
         assertEquals(Live.Done(3, "Done.", 812), LiveProtocol.parse("""{"type": "done", "turn": 3, "text": "Done.", "message_id": 812, "timings": {"stt_ms": 240}}"""))
+        assertEquals(Live.Done(4, "Market mode on.", null, IraMode.MARKET), LiveProtocol.parse("""{"type": "done", "turn": 4, "text": "Market mode on.", "mode": "market"}"""))
         assertEquals(Live.Interrupted(3), LiveProtocol.parse("""{"type": "interrupted", "turn": 3}"""))
         assertEquals(Live.Ping, LiveProtocol.parse("""{"type": "ping"}"""))
         assertEquals(Live.Error("I didn't catch that. Say it again?", false), LiveProtocol.parse("""{"type": "error", "message": "I didn't catch that. Say it again?", "fatal": false}"""))

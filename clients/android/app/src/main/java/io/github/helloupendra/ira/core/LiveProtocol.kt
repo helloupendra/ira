@@ -116,6 +116,7 @@ object LiveProtocol {
                     turn = m.int("turn") ?: 0,
                     text = m.string("text").orEmpty(),
                     messageId = m.long("message_id"),
+                    mode = IraMode.from(m.string("mode")),
                 )
             "interrupted" -> Live.Interrupted(m.int("turn") ?: 0)
             "ping" -> Live.Ping
@@ -156,7 +157,8 @@ sealed interface Live {
 
     data class Action(val turn: Int, val card: ActionCard) : Live
 
-    data class Done(val turn: Int, val text: String, val messageId: Long?) : Live
+    /** [mode]: the turn switched the mode, when the server says so. */
+    data class Done(val turn: Int, val text: String, val messageId: Long?, val mode: IraMode? = null) : Live
 
     data class Interrupted(val turn: Int) : Live
 

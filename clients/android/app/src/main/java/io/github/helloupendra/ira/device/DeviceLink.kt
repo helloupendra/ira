@@ -58,7 +58,7 @@ sealed interface LinkState {
  * - pings every 30 seconds, and reconnects when it hears nothing for 90;
  * - reconnects with a growing delay; after a refused token, every 5 minutes;
  * - shows the person's events (a task finished) as notifications;
- * - passes on what changes in the person's Drop.
+ * - passes on what changes in the person's Drop, and the person's mode and mode suggestions.
  */
 class DeviceLink(
     private val server: String,
@@ -72,6 +72,10 @@ class DeviceLink(
     private val onDrop: (DeviceFrame.Drop) -> Unit = {},
     /** Welcomed again: what changed while the link was down can be fetched now. */
     private val onConnected: () -> Unit = {},
+    /** The person's mode changed elsewhere. */
+    private val onMode: (DeviceFrame.Mode) -> Unit = {},
+    /** Ira suggests a mode, or stepping back after the close. */
+    private val onSuggestion: (DeviceFrame.ModeSuggestion) -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -230,6 +234,8 @@ class DeviceLink(
             is DeviceFrame.Call -> call(webSocket, frame)
             is DeviceFrame.Event -> onEvent(frame)
             is DeviceFrame.Drop -> onDrop(frame)
+            is DeviceFrame.Mode -> onMode(frame)
+            is DeviceFrame.ModeSuggestion -> onSuggestion(frame)
             is DeviceFrame.Ping -> webSocket.send(DeviceProtocol.pong())
             is DeviceFrame.Pong -> Unit
             is DeviceFrame.Error -> IraLog.info("device: the server refused a frame")

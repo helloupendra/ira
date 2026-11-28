@@ -22,6 +22,12 @@ class AskStreamTest {
             AskStream.Event.Done("Avery Stone ka call tha.", "c1", 812),
             AskStream.parseLine("""data: {"type": "done", "text": "Avery Stone ka call tha.", "model": "demo:router", "conversation_id": "c1", "message_id": 812}"""),
         )
+        // A reply that switched the mode says so: the phone that asked switches at once.
+        assertEquals(
+            AskStream.Event.Done("Kaam mode on.", "c1", null, IraMode.KAAM),
+            AskStream.parseLine("""data: {"type": "done", "text": "Kaam mode on.", "model": null, "mode": "kaam", "conversation_id": "c1"}"""),
+        )
+        assertNull((AskStream.parseLine("""data: {"type": "done", "text": "x", "mode": "halo"}""") as AskStream.Event.Done).mode)
         val action = AskStream.parseLine("""data: {"type": "action", "action": {"id": "a1", "tool": "call_place", "summary": "call Avery", "tier": 2, "can_approve": true}}""")
         assertTrue(action is AskStream.Event.Action && action.card.tier == 2)
         // A tool's end: its receipt shows before the answer comes.

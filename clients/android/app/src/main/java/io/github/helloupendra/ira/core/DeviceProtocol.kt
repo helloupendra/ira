@@ -80,7 +80,19 @@ object DeviceProtocol {
                     event = m.string("event").orEmpty(),
                     title = m.string("title").orEmpty(),
                     text = m.string("text").orEmpty(),
+                    urgent = m.string("urgency") == "urgent",
+                    at = m.double("at"),
                 )
+            "mode" -> Modes.view(m)?.let { DeviceFrame.Mode(it) } ?: DeviceFrame.Unknown("a mode frame without a mode")
+            "mode_suggestion" -> {
+                val mode = IraMode.from(m.string("mode"))
+                val text = m.string("text")
+                if (mode == null || text.isNullOrBlank()) {
+                    DeviceFrame.Unknown("a mode suggestion without its mode or words")
+                } else {
+                    DeviceFrame.ModeSuggestion(Modes.Suggestion(mode, text, daily = m.bool("daily") == true))
+                }
+            }
             "drop" -> {
                 val event = m.string("event").orEmpty()
                 val item = m.obj("item")?.let { Drop.item(it) }
@@ -131,8 +143,17 @@ sealed interface DeviceFrame {
     /** The skills switched on for this device changed. */
     data class Skills(val skills: List<String>) : DeviceFrame
 
-    /** An event for this phone's person: shown as a notification. */
-    data class Event(val event: String, val title: String, val text: String) : DeviceFrame
+    /**
+     * An event for this phone's person: shown as a notification. [urgent] (`"urgency":"urgent"`):
+     * it also breaks through on the talk screen, in every mode. [at]: when, Unix seconds.
+     */
+    data class Event(val event: String, val title: String, val text: String, val urgent: Boolean = false, val at: Double? = null) : DeviceFrame
+
+    /** The person's mode changed elsewhere (by voice, on another device, or by context): play the switch. */
+    data class Mode(val view: Modes.View) : DeviceFrame
+
+    /** Ira suggests a mode ("Market khulne wala hai. Market mode on karun?"), or stepping back after the close. */
+    data class ModeSuggestion(val suggestion: Modes.Suggestion) : DeviceFrame
 
     /** Something new in the person's Drop ([item]), or one deleted ([id]), on another device. */
     data class Drop(val event: String, val item: io.github.helloupendra.ira.core.Drop.Item?, val id: Long) : DeviceFrame
