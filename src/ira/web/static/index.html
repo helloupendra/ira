@@ -136,6 +136,16 @@
       <div id="announce" class="sr-only" aria-live="polite"></div>
       <div id="mode-hud" class="mode-hud" aria-hidden="true" hidden><canvas class="mode-mark"></canvas><span></span></div>
 
+      <!-- Ira offers a mode (Market, before the market opens); the words come from the server. -->
+      <div id="mode-offer" class="mode-offer" role="group" aria-label="Ira suggests a mode" hidden>
+        <p class="mode-offer-text"></p>
+        <div class="row">
+          <button type="button" class="btn btn-primary" data-answer="yes">Haan</button>
+          <button type="button" class="btn btn-ghost" data-answer="no">Abhi nahi</button>
+          <button type="button" class="text-btn" data-answer="daily" hidden>Roz khud karo</button>
+        </div>
+      </div>
+
       <form id="composer" class="composer">
         <button id="mic" type="button" class="voice-mark mic" aria-label="Tap to talk" aria-pressed="false">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -216,6 +226,7 @@
       <div class="menu-section menu-prefs">
         <label class="switch"><span>Speak replies aloud</span> <input id="speak-toggle" type="checkbox" role="switch"></label>
         <label class="switch"><span>Hands-free: listen again after each spoken reply</span> <input id="handsfree-toggle" type="checkbox" role="switch"></label>
+        <label id="mode-daily" class="switch" hidden><span>Market mode by itself before the market opens</span> <input id="mode-daily-toggle" type="checkbox" role="switch"></label>
         <div class="theme-row">
           <span id="theme-label">Theme</span>
           <div class="segmented" role="radiogroup" aria-labelledby="theme-label">

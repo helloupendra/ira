@@ -248,6 +248,21 @@
   white-space: nowrap;
 }
 
+/* An offer of a mode, in the server's words, with its two or three answers. */
+.mode-offer {
+  display: grid;
+  gap: var(--s-3);
+  width: min(var(--col), 100% - 2 * var(--s-3));
+  margin: 0 auto var(--s-2);
+  padding: var(--s-4);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow);
+}
+.mode-offer-text { margin: 0; font-size: var(--text-l); line-height: var(--leading-tight); }
+.mode-offer .row { align-items: center; }
+
 /* When the first screen is not showing, a small mark comes up with the mode's name. */
 .mode-hud {
   position: fixed;
@@ -285,15 +300,19 @@
 }
 
 @media (min-width: 40rem) {
+  /* On the first screen the field is narrower; the offer keeps to its width. */
+  .chat:has(#hero:not([hidden])) .mode-offer { width: min(38rem, 100% - 2 * var(--s-5)); }
   [data-mode="market"] .hero-mark { margin: 64px; }
   [data-mode="market"] .mode-readings { width: 360px; height: 256px; }
 }
 @media (min-width: 64rem) {
+  .chat:has(#hero:not([hidden])) .mode-offer { width: min(44rem, 100% - 2 * var(--s-5)); }
   [data-mode="market"] .hero-mark { margin: 76px; }
   [data-mode="market"] .mode-readings { width: 430px; height: 304px; }
   [data-mode="kaam"] .hero-mark { width: 64px; height: 64px; }
 }
 @media (max-width: 39.99rem) {
-  /* After the field, which stays at the thumb. */
+  /* After the field, which stays at the thumb; an offer sits just above it. */
   .mode-switch { order: 5; }
+  .mode-offer { order: 3; }
 }

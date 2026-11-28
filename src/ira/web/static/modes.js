@@ -294,6 +294,7 @@ const IraModes = (() => {
 
   // Give the page a mode's look: its colours, the switcher, and Market's readings.
   function show(which) {
+    if (offered === which) closeOffer(); // what was offered has happened
     root.dataset.mode = which;
     readColours();
     showSwitcher();
@@ -353,8 +354,9 @@ const IraModes = (() => {
     try {
       const response = await api("/v1/me/mode");
       if (!response.ok) return null;
-      const now = (await response.json()).mode;
-      return MODES.includes(now) ? now : null;
+      const held = await response.json();
+      showDaily(held.market_daily);
+      return MODES.includes(held.mode) ? held.mode : null;
     } catch {
       return null;
     }
@@ -381,6 +383,11 @@ const IraModes = (() => {
     if (now) set(now);
   }
 
+  function sorry(text) {
+    if (state.mode === "idle") setStatus(text);
+    else state.notice = text;
+  }
+
   // The switcher: change at once, and go back if the server refused.
   async function pick(to) {
     if (to === mode || !supported) return;
@@ -388,9 +395,7 @@ const IraModes = (() => {
     go(to);
     if ((await write(to)) !== "failed") return announce(`${LABEL[to]} mode`);
     go(before);
-    const sorry = `Couldn't switch to ${LABEL[to]} mode.`;
-    if (state.mode === "idle") setStatus(sorry);
-    else state.notice = sorry;
+    sorry(`Couldn't switch to ${LABEL[to]} mode.`);
   }
 
   // Take what the server holds: after coming back to the app, or an older server's reply.
@@ -411,6 +416,58 @@ const IraModes = (() => {
     if (MODES.includes(switchedTo)) go(switchedTo);
     else if (SWITCHED.test(String(text || "").trim())) sync();
   }
+
+  // --- an offer -------------------------------------------------------------------------
+
+  // Before the market opens Ira may offer Market mode, and after the close the way back, in
+  // the server's own words. It only asks: nothing changes until the person answers.
+  const offer = $("#mode-offer");
+  const daily = $("#mode-daily-toggle");
+  let offered = null;
+
+  function closeOffer() {
+    offered = null;
+    offer.hidden = true;
+  }
+
+  function suggested(frame) {
+    if (!supported || !frame || !frame.text || !MODES.includes(frame.mode) || frame.mode === mode) return;
+    offered = frame.mode;
+    $(".mode-offer-text", offer).textContent = frame.text;
+    $('[data-answer="daily"]', offer).hidden = frame.daily !== true;
+    offer.hidden = false;
+    announce(frame.text);
+  }
+
+  // "Roz khud karo": Market comes on by itself each trading morning. Settings shows the
+  // switch once the server has said how it is set, and can turn it off again.
+  function showDaily(on) {
+    if (typeof on !== "boolean") return;
+    daily.checked = on;
+    $("#mode-daily").hidden = false;
+  }
+
+  async function setDaily(on) {
+    let taken = false;
+    try {
+      taken = (await api("/v1/me/mode/daily", { method: "PUT", json: { market: on } })).ok;
+    } catch {
+      /* said below */
+    }
+    showDaily(taken ? on : !on);
+    if (!taken) sorry("Couldn't change the daily switch to Market mode.");
+  }
+
+  offer.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-answer]");
+    if (!button || !offered) return;
+    const to = offered;
+    closeOffer();
+    if (button.dataset.answer === "no") return;
+    if (button.dataset.answer === "daily") setDaily(true);
+    pick(to);
+  });
+  daily.addEventListener("change", () => setDaily(daily.checked));
 
   // --- Market's readings ----------------------------------------------------------------
 
@@ -495,6 +552,7 @@ const IraModes = (() => {
     entered,
     pushed,
     replied,
+    suggested,
     level(value) {
       voice = clamp(value);
     },
