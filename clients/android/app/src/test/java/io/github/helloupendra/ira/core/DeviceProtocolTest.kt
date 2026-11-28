@@ -49,10 +49,46 @@ class DeviceProtocolTest {
         val here = DeviceProtocol.parse("""{"type": "call", "id": "9b0d", "tool": "sms_read", "args": {}, "here": true}""") as DeviceFrame.Call
         assertEquals(true, here.here)
         assertEquals(DeviceFrame.Skills(listOf("calls", "contacts")), DeviceProtocol.parse("""{"type": "skills", "skills": ["calls", "contacts"]}"""))
-        assertEquals(DeviceFrame.Event("task_done", "Done", "The task finished."), DeviceProtocol.parse("""{"type": "event", "event": "task_done", "title": "Done", "text": "The task finished.", "at": 1.0}"""))
+        assertEquals(DeviceFrame.Event("task_done", "Done", "The task finished.", at = 1.0), DeviceProtocol.parse("""{"type": "event", "event": "task_done", "title": "Done", "text": "The task finished.", "at": 1.0}"""))
         assertEquals(DeviceFrame.Ping, DeviceProtocol.parse("""{"type": "ping"}"""))
         assertTrue(DeviceProtocol.parse("""{"type": "call", "tool": "x"}""") is DeviceFrame.Unknown)
         assertTrue(DeviceProtocol.parse("nope") is DeviceFrame.Unknown)
+    }
+
+    @Test
+    fun `an urgent event says so, any other is normal`() {
+        val urgent = DeviceProtocol.parse("""{"type": "event", "event": "stop_hit", "title": "Stop hit", "text": "Position closed", "at": 1764396720.0, "urgency": "urgent"}""") as DeviceFrame.Event
+        assertTrue(urgent.urgent)
+        assertEquals(1764396720.0, urgent.at!!, 0.0)
+        for (urgency in listOf("normal", "info", "URGENT")) {
+            val event = DeviceProtocol.parse("""{"type": "event", "event": "x", "title": "t", "text": "x", "urgency": "$urgency"}""") as DeviceFrame.Event
+            assertFalse(urgency, event.urgent)
+        }
+    }
+
+    @Test
+    fun `a mode switch made elsewhere`() {
+        assertEquals(
+            DeviceFrame.Mode(Modes.View(IraMode.KAAM, "voice", 1764380000.0, null)),
+            DeviceProtocol.parse("""{"type":"mode","mode":"kaam","source":"voice","since":1764380000.0,"until":null}"""),
+        )
+        assertTrue(DeviceProtocol.parse("""{"type":"mode","mode":"halo"}""") is DeviceFrame.Unknown)
+        assertTrue(DeviceProtocol.parse("""{"type":"mode"}""") is DeviceFrame.Unknown)
+    }
+
+    @Test
+    fun `a mode suggestion, with Roz khud karo only when daily`() {
+        assertEquals(
+            DeviceFrame.ModeSuggestion(Modes.Suggestion(IraMode.MARKET, "Market khulne wala hai. Market mode on karun?", daily = true)),
+            DeviceProtocol.parse("""{"type":"mode_suggestion","mode":"market","text":"Market khulne wala hai. Market mode on karun?","daily":true}"""),
+        )
+        val back = DeviceProtocol.parse("""{"type":"mode_suggestion","mode":"kaam","text":"Aaj ki trading poori. Wapas Kaam mode mein chalein?","daily":false}""") as DeviceFrame.ModeSuggestion
+        assertEquals(IraMode.KAAM, back.suggestion.mode)
+        assertFalse(back.suggestion.daily)
+        // An older server leaves daily out: no Roz khud karo.
+        assertFalse((DeviceProtocol.parse("""{"type":"mode_suggestion","mode":"market","text":"Market mode?"}""") as DeviceFrame.ModeSuggestion).suggestion.daily)
+        assertTrue(DeviceProtocol.parse("""{"type":"mode_suggestion","mode":"market","text":""}""") is DeviceFrame.Unknown)
+        assertTrue(DeviceProtocol.parse("""{"type":"mode_suggestion","mode":"x","text":"Hi"}""") is DeviceFrame.Unknown)
     }
 
     @Test

@@ -59,7 +59,8 @@ object AskStream {
 
         data class Error(val message: String) : Event
 
-        data class Done(val text: String, val conversationId: String, val messageId: Long?) : Event
+        /** [mode]: this turn switched the mode ("Ira, kaam shuru"); switch at once. */
+        data class Done(val text: String, val conversationId: String, val messageId: Long?, val mode: IraMode? = null) : Event
     }
 
     /** One line of the stream: an event for a `data:` line, null for anything else. */
@@ -73,7 +74,7 @@ object AskStream {
             "action" -> Event.Action(ActionCard.from(m.obj("action") ?: JsonObject(emptyMap())))
             "delta" -> Event.Delta(m.string("text").orEmpty())
             "error" -> Event.Error(m.string("message") ?: "no model could answer")
-            "done" -> Event.Done(m.string("text").orEmpty(), m.string("conversation_id").orEmpty(), m.long("message_id"))
+            "done" -> Event.Done(m.string("text").orEmpty(), m.string("conversation_id").orEmpty(), m.long("message_id"), IraMode.from(m.string("mode")))
             else -> null
         }
     }
