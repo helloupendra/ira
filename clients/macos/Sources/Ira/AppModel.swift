@@ -32,6 +32,16 @@ final class AppModel: ObservableObject {
     let wake = WakeListener()
     /// Called when "Hey Ira" is heard: the window opens and listens.
     var onWake: (() -> Void)?
+    /// The modes (docs/design/modes.md): the server's word that the mode changed, its offer of
+    /// one, a device's event, and the connection being back.
+    var onModeFrame: ((ModeState) -> Void)?
+    var onModeSuggestion: ((ModeSuggestion) -> Void)?
+    var onDeviceEvent: ((DeviceEvent) -> Void)?
+    var onConnected: (() -> Void)?
+    /// The modes' controller, for Settings' Roz khud karo.
+    weak var modes: ModeController?
+    /// The server's HTTP API with this Mac's key, read from the Keychain once per pairing.
+    private var cachedClient: (server: String, client: AskClient)?
     private var device: DeviceClient?
     private var toolbox: Toolbox?
     private var routineTimer: Timer?
@@ -71,6 +81,7 @@ final class AppModel: ObservableObject {
     var paired: Bool { pairingStatus == .paired }
 
     func route() {
+        cachedClient = nil
         if record.pinServer() {
             IraLog.shared.warning("the server address in Ira's settings was changed outside Ira; using the one it was paired with")
         }
@@ -230,7 +241,17 @@ final class AppModel: ObservableObject {
                 self.conversation.retryLive("the device connection is back")
                 await self.approvals.refresh()
                 await self.drop.catchUp()
+                self.onConnected?()
             }
+        }
+        client.onMode = { [weak self] state in
+            Task { @MainActor in self?.onModeFrame?(state) }
+        }
+        client.onModeSuggestion = { [weak self] offer in
+            Task { @MainActor in self?.onModeSuggestion?(offer) }
+        }
+        client.onEvent = { [weak self] event in
+            Task { @MainActor in self?.onDeviceEvent?(event) }
         }
         client.onDrop = { [weak self] change in
             Task { @MainActor in self?.drop.handle(change) }
@@ -264,6 +285,29 @@ final class AppModel: ObservableObject {
     }
 
     var tasksConfigured: Bool { TaskSettings.load() != nil }
+
+    /// This Mac's coding tasks, for the modes' RUNNING and DONE TODAY.
+    var codeJobs: [CodeTasks.Job] { codeTasks.jobs() }
+
+    /// Stop a coding task, as the person asked from a look.
+    func stopTask(_ id: String) async {
+        do {
+            _ = try await codeTasks.stop(["id": .string(id)])
+            IraLog.shared.info("task \(id) stopped from a look")
+        } catch {
+            IraLog.shared.warning("task \(id) did not stop: \(error.localizedDescription)")
+        }
+    }
+
+    /// The server's HTTP API, signed in with this Mac's key; nil until paired.
+    func serverClient() -> AskClient? {
+        guard paired, !settings.server.isEmpty else { return nil }
+        if let cached = cachedClient, cached.server == settings.server { return cached.client }
+        guard let token = secrets.load(SecretAccount.device) else { return nil }
+        let client = AskClient(server: settings.server, token: { token })
+        cachedClient = (settings.server, client)
+        return client
+    }
 
     /// The routine skill: read every 30 seconds, only while the skill is on.
     private func startRoutine(_ client: DeviceClient) {

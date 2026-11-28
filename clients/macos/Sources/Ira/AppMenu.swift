@@ -1,4 +1,6 @@
 import AppKit
+import IraKit
+import SwiftUI
 
 /// Ira's menu bar while it is the app in front: Ira (About, Settings…, Quit), Edit (so
 /// copy and paste reach its fields), View, Window and Help.
@@ -37,6 +39,8 @@ enum AppMenu {
         add(edit, to: main)
 
         let view = NSMenu(title: "View")
+        for item in modeItems() { view.addItem(item) }
+        view.addItem(.separator())
         view.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
             .keyEquivalentModifierMask = [.command, .control]
         add(view, to: main)
@@ -57,6 +61,29 @@ enum AppMenu {
         NSApp.helpMenu = help
 
         NSApp.mainMenu = main
+    }
+
+    /// Sukoon · normal (⌃⌥⌘1), Kaam · work (⌃⌥⌘2), Market · trading (⌃⌥⌘3), each with its
+    /// small shape; the one on screen is ticked.
+    @MainActor
+    static func modeItems() -> [NSMenuItem] {
+        IraMode.allCases.map { mode in
+            let item = NSMenuItem(title: "\(mode.label) · \(mode.mood)", action: AppDelegate.modeAction(mode), keyEquivalent: ModeKeys.key(mode))
+            item.keyEquivalentModifierMask = [.control, .option, .command]
+            item.representedObject = mode.rawValue
+            item.image = glyph(mode)
+            return item
+        }
+    }
+
+    /// A mode's small shape as a menu image.
+    @MainActor
+    static func glyph(_ mode: IraMode) -> NSImage? {
+        let renderer = ImageRenderer(content: ModeGlyph(mode: mode, size: 14).foregroundStyle(.black))
+        renderer.scale = 2
+        guard let image = renderer.nsImage else { return nil }
+        image.isTemplate = true
+        return image
     }
 
     private static func add(_ menu: NSMenu, to main: NSMenu) {
