@@ -86,9 +86,25 @@ struct WindowTests {
         }
     }
 
-    @Test func theMenuBarIconOffersOnlyOpenAndQuit() {
-        let menu = AppDelegate.statusMenu(hotKey: "⌥Space", target: NSObject())
-        #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == ["Open Ira  (⌥Space)", "Quit Ira"])
+    @Test func theMenuBarIconOffersOpenTheThreeModesAndQuit() {
+        let menu = AppDelegate.statusMenu(hotKey: "⌥Space", target: NSObject(), current: .kaam)
+        #expect(menu.items.filter { !$0.isSeparatorItem }.map(\.title) == [
+            "Open Ira  (⌥Space)", "Sukoon · normal", "Kaam · work", "Market · trading", "Quit Ira",
+        ])
+        // The mode on screen is ticked.
+        #expect(menu.items.filter { $0.state == .on }.map(\.title) == ["Kaam · work"])
+    }
+
+    @Test func theModesHaveTheirKeysInTheViewMenu() throws {
+        _ = NSApplication.shared
+        AppMenu.install()
+        let view = try #require(NSApp.mainMenu?.items.first { $0.submenu?.title == "View" }?.submenu)
+        let modes = view.items.prefix(3)
+        #expect(modes.map(\.title) == ["Sukoon · normal", "Kaam · work", "Market · trading"])
+        #expect(modes.map(\.keyEquivalent) == ["1", "2", "3"])
+        #expect(modes.allSatisfy { $0.keyEquivalentModifierMask == [.control, .option, .command] })
+        #expect(modes.map(\.action) == [#selector(AppDelegate.chooseSukoon(_:)), #selector(AppDelegate.chooseKaam(_:)), #selector(AppDelegate.chooseMarket(_:))])
+        #expect(modes.allSatisfy { $0.image != nil })
     }
 
     @Test func thePartShownIsKeptForTheNextLaunch() {

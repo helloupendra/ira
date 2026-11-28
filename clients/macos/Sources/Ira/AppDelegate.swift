@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import IraKit
 import SwiftUI
@@ -11,6 +12,10 @@ extension Notification.Name {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel!
+    /// Sukoon, Kaam and Market: the island, the window, and the change between them.
+    private var modes: ModeController!
+    /// ⌃⌥⌘1, ⌃⌥⌘2 and ⌃⌥⌘3: the three modes, from any app.
+    private var modeKeys: [HotKey] = []
     private var statusItem: NSStatusItem!
     private var main: MainWindowController!
     private var hotKey: HotKey?
@@ -34,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppMenu.install()
         main = MainWindowController(model: model, hotKeyChanged: { [weak self] in self?.registerHotKey() })
         main.onClose = { [weak self] in self?.model.conversation.stopListening() }
+        startModes()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = AppDelegate.menuBarImage()
@@ -55,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let button = statusItem.button { dropTarget = DropTarget(drop: model.drop, button: button) }
         Task { await model.drop.refresh() }
-        model.onWake = { [weak self] in self?.main.show(.chat) }
+        model.onWake = { [weak self] in self?.heardWake() }
         observers.append(NotificationCenter.default.addObserver(forName: .iraShowPanel, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.main.show(.chat) }
         })
@@ -76,6 +82,71 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // bar, unless this Mac still needs pairing.
         if !AppDelegate.launchedAtLogin() || model.screen != .chat {
             main.show()
+        }
+    }
+
+    // MARK: The modes
+
+    private func startModes() {
+        modes = ModeController(model: model)
+        model.modes = modes
+        modes.mainWindowInFront = { [weak self] in
+            guard let self else { return false }
+            return NSApp.isActive && self.main.window.isKeyWindow
+        }
+        modes.openChat = { [weak self] in self?.main.show(.chat) }
+        modes.hotKeyText = { [weak self] in self?.hotKeyText ?? "⌥Space" }
+        model.onModeFrame = { [weak self] in self?.modes.follow($0) }
+        model.onModeSuggestion = { [weak self] in self?.modes.suggest($0) }
+        model.onDeviceEvent = { [weak self] in self?.modes.event($0) }
+        model.onConnected = { [weak self] in self?.modes.reconnected() }
+        model.conversation.onMode = { [weak self] in self?.modes.follow($0) }
+        model.conversation.onLiveTurnDone = { [weak self] in self?.modes.readAfterTurn() }
+        modes.start()
+        for mode in IraMode.allCases {
+            let key = HotKey { [weak self] in self?.modes.choose(mode) }
+            if !key.register(keyCode: AppDelegate.modeKeyCode(mode), modifiers: HotKey.dropModifiers) {
+                IraLog.shared.warning("the \(mode.label) shortcut is taken by another app")
+            }
+            modeKeys.append(key)
+        }
+    }
+
+    static func modeKeyCode(_ mode: IraMode) -> UInt32 {
+        switch mode {
+        case .sukoon: return UInt32(kVK_ANSI_1)
+        case .kaam: return UInt32(kVK_ANSI_2)
+        case .market: return UInt32(kVK_ANSI_3)
+        }
+    }
+
+    @objc func chooseSukoon(_ sender: Any?) { modes.choose(.sukoon) }
+    @objc func chooseKaam(_ sender: Any?) { modes.choose(.kaam) }
+    @objc func chooseMarket(_ sender: Any?) { modes.choose(.market) }
+
+    static func modeAction(_ mode: IraMode) -> Selector {
+        switch mode {
+        case .sukoon: return #selector(chooseSukoon(_:))
+        case .kaam: return #selector(chooseKaam(_:))
+        case .market: return #selector(chooseMarket(_:))
+        }
+    }
+
+    /// A tick beside the mode on screen, in the menus.
+    @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        for mode in IraMode.allCases where item.action == AppDelegate.modeAction(mode) {
+            item.state = modes?.stage.shown == mode ? .on : .off
+        }
+        return true
+    }
+
+    /// "Hey Ira": in Sukoon the island listens (Ira's window, when it is open, as before); in
+    /// Kaam and Market their window does.
+    private func heardWake() {
+        if modes.stage.shown == .sukoon && main.isShown {
+            main.show(.chat)
+        } else {
+            modes.heardWake()
         }
     }
 
@@ -114,17 +185,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             main.show(.chat)
             return
         }
-        statusItem.menu = AppDelegate.statusMenu(hotKey: hotKeyText, target: self)
+        statusItem.menu = AppDelegate.statusMenu(hotKey: hotKeyText, target: self, current: modes.stage.shown)
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
 
-    /// The icon's menu: Open Ira and Quit Ira.
-    static func statusMenu(hotKey: String, target: AnyObject) -> NSMenu {
+    /// The icon's menu: Open Ira, the three modes, and Quit Ira.
+    static func statusMenu(hotKey: String, target: AnyObject, current: IraMode = .sukoon) -> NSMenu {
         let menu = NSMenu()
         let open = NSMenuItem(title: "Open Ira  (\(hotKey))", action: #selector(openPanel), keyEquivalent: "")
         open.target = target
         menu.addItem(open)
+        menu.addItem(.separator())
+        for item in AppMenu.modeItems() {
+            item.target = target
+            item.state = item.representedObject as? String == current.rawValue ? .on : .off
+            menu.addItem(item)
+        }
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Ira", action: #selector(quitFromMenu), keyEquivalent: "q")
         quit.target = target
@@ -189,7 +266,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: The window
 
     /// The shortcut: the window on Chat, ready to type; again, while it is in front, hides Ira.
+    /// In Kaam and Market, their window instead.
     func toggleWindow() {
+        if modes.stage.shown != .sukoon {
+            modes.toggleWindow()
+            return
+        }
         if NSApp.isActive && main.window.isKeyWindow {
             NSApp.hide(nil)
         } else {
@@ -260,6 +342,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func answered(_ text: String) {
         guard !(NSApp.isActive && main.isShown), !text.isEmpty else { return }
+        // The island or the mode's window shows it already.
+        guard !modes.islandOnScreen, !modes.windowOnScreen else { return }
         Notifier.post(title: model.assistant, body: text)
     }
 
