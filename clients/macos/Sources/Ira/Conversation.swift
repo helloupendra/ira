@@ -21,6 +21,8 @@ struct PendingAction: Equatable {
     var status: String
     /// When it expires, epoch seconds: part of what Touch ID signs.
     var expiresAt: Int? = nil
+    /// The tool it would run ("code_task_push"), as the server named it.
+    var tool: String? = nil
 }
 
 /// The conversation in the window: typing, the live microphone, and Ira's voice.
@@ -106,6 +108,12 @@ final class Conversation: ObservableObject {
     var onListeningEnded: (() -> Void)?
     /// Called after an action was confirmed here: it may have opened an approval window.
     var onConfirmed: (() -> Void)?
+    /// The message switched the mode ("Ira, kaam shuru"): the server says so in its `done`.
+    var onMode: ((IraMode) -> Void)?
+    /// A turn on live voice ended without saying whether it switched the mode (live voice's
+    /// `done` does not carry it yet): the mode is read again.
+    var onLiveTurnDone: (() -> Void)?
+    private var modeInTurn = false
     /// This window's conversation.
     private(set) var conversationID: String
 
@@ -602,9 +610,15 @@ final class Conversation: ObservableObject {
                 summary: action["summary"]?.stringValue ?? "Ira proposed an action",
                 tier: action["tier"]?.intValue ?? 3,
                 status: action["status"]?.stringValue ?? "pending",
-                expiresAt: action["expires_at"]?.doubleValue.map { Int($0) })
+                expiresAt: action["expires_at"]?.doubleValue.map { Int($0) },
+                tool: action["tool"]?.stringValue)
             entries.append(Entry(role: .note, text: pending.summary, turn: turn, action: pending))
+        case .mode(let mode):
+            modeInTurn = true
+            onMode?(mode)
         case .done(let turn, let text):
+            if !modeInTurn, transportKind == "live" { onLiveTurnDone?() }
+            modeInTurn = false
             if let index = entryIndex(turn: turn) {
                 if !text.isEmpty { entries[index].text = text }
             } else if !text.isEmpty {
