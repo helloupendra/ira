@@ -31,7 +31,7 @@ field errors on `422`).
 | `POST /v1/actions/{id}/confirm`, `POST /v1/actions/{id}/cancel` | `actions` (and your own PIN to confirm) |
 | `POST /v1/actions/{id}/approve` | `ask`, and being the person who asked (Tier 2 only) |
 | `GET /v1/me/settings`, `GET /v1/me/activity` | `ask` |
-| `GET`, `PUT /v1/me/mode`, `GET /v1/me/market` | `ask` |
+| `GET`, `PUT /v1/me/mode`, `PUT /v1/me/mode/daily`, `GET /v1/me/market` | `ask` |
 | `PATCH /v1/me/settings` | a session with `ask` |
 | `POST /v1/devices/pair` | nothing (the one-time pairing code) |
 | `GET /v1/downloads`, `GET /v1/downloads/{name}` | nothing: Ira for Mac is open source |
@@ -421,9 +421,10 @@ The protocol, limits and security are in [Devices](devices.md). The routes:
 | `DELETE /v1/me/devices/{id}` | | `OkResponse`: the token stops working and the device disconnects |
 | `GET /v1/me/skills` | | `SkillView[]`: the skills IRA's clients offer, in words |
 | `GET /v1/me/events?limit=` | | `EventView[]`: your devices' events of the last seven days |
-| `GET /v1/me/events/stream` | | server-sent events, one `EventView` per `data:` line, as they happen; a mode switch as `event: mode` |
-| `GET /v1/me/mode` | | `ModeView`: `mode` (`sukoon`, `kaam`, `market`), `source`, `since`, `until` |
+| `GET /v1/me/events/stream` | | server-sent events, one `EventView` per `data:` line, as they happen; a mode switch as `event: mode`, a Market mode offer as `event: mode_suggestion` |
+| `GET /v1/me/mode` | | `ModeView`: `mode` (`sukoon`, `kaam`, `market`), `source`, `since`, `until`, `market_daily` |
 | `PUT /v1/me/mode` | `ModeUpdate`: `mode` | `ModeView`; every other device of yours gets a `mode` frame, the web app `event: mode` |
+| `PUT /v1/me/mode/daily` | `ModeDaily`: `market` | `ModeView`; `market_daily` true: Market mode by itself at each open, until the close ("Roz khud karo") |
 | `GET /v1/me/market` | | the market feed's JSON as it sent it (index prices for Market mode); `404` when `market.url` is not set, `502` when the feed fails |
 | `DELETE /v1/me/events` | | `OkResponse` |
 | `GET /v1/admin/devices` | | `DeviceView[]` for everyone, with `email` |

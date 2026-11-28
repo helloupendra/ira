@@ -468,7 +468,7 @@ def clear_my_events(
 @router.get(
     "/v1/me/events/stream",
     summary="Your devices' events as server-sent events, as they happen; Drop changes as "
-    "`event: drop`, mode switches as `event: mode`",
+    "`event: drop`, mode switches as `event: mode` and offers as `event: mode_suggestion`",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {"schema": {"type": "object"}}}}},
 )
@@ -500,9 +500,10 @@ async def my_event_stream(
                 current = still()
                 if current is None:
                     return
-                if "mode" in row:  # the mode changed: every client of the person follows
-                    frame = json.dumps(row["mode"], ensure_ascii=False)
-                    yield f"event: mode\ndata: {frame}\n\n"
+                kind = next((k for k in ("mode", "mode_suggestion") if k in row), None)
+                if kind is not None:  # a switch every client follows, or a card it shows
+                    frame = json.dumps(row[kind], ensure_ascii=False)
+                    yield f"event: {kind}\ndata: {frame}\n\n"
                     continue
                 if "drop" in row:  # a Drop frame, as devices get it; not for an ask-only key
                     if current.can("drop"):

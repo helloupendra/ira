@@ -233,17 +233,20 @@ class ModeKeeper:
     """Each person's current mode, kept with their other settings."""
 
     KEY = "mode"
+    DAILY_KEY = "mode_daily"  # "Roz khud karo": Market mode at every open, by itself
 
     def __init__(self, settings: _Settings, clock: Callable[[], float] = time.time) -> None:
         self.settings = settings
         self.clock = clock
 
+    def _raw(self, user_id: int) -> dict[str, Any]:
+        raw = self.settings.value(user_id, self.KEY)
+        return raw if isinstance(raw, dict) else {}
+
     def get(self, user_id: int | None) -> ModeState:
         if user_id is None:
             return ModeState()
-        raw = self.settings.value(user_id, self.KEY)
-        if not isinstance(raw, dict):
-            return ModeState()
+        raw = self._raw(user_id)
         try:
             state = ModeState(
                 Mode(raw["mode"]),
@@ -255,14 +258,29 @@ class ModeKeeper:
             return ModeState()
         return state.current(self.clock())
 
+    def before(self, user_id: int) -> Mode:
+        """The mode the person was in before this one: where Market steps back to."""
+        try:
+            return Mode(self._raw(user_id).get("before"))
+        except ValueError:
+            return DEFAULT_MODE
+
     def set(self, user_id: int, mode: Mode, source: str, until: float | None = None) -> ModeState:
         if source not in SOURCES:
             raise ValueError(f"unknown mode source {source!r}")
+        now = self.get(user_id)
+        before = now.mode.value if now.mode is not mode else self._raw(user_id).get("before")
         state = ModeState(mode, source, self.clock(), until if source == "context" else None)
         self.settings.set(
             user_id,
             self.KEY,
-            {"mode": mode.value, "source": source, "since": state.since, "until": state.until},
+            {
+                "mode": mode.value,
+                "source": source,
+                "since": state.since,
+                "until": state.until,
+                "before": before,
+            },
         )
         return state
 
@@ -271,3 +289,9 @@ class ModeKeeper:
         if not self.get(user_id).allows_context():
             return None
         return self.set(user_id, mode, "context", until)
+
+    def daily(self, user_id: int) -> bool:
+        return self.settings.value(user_id, self.DAILY_KEY) is True
+
+    def set_daily(self, user_id: int, on: bool) -> None:
+        self.settings.set(user_id, self.DAILY_KEY, on)

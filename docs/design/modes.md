@@ -24,7 +24,13 @@ Highest priority first:
 2. **By hand.** The switcher on each client; on the Mac a menu and shortcuts.
 3. **Context, as a suggestion.** At 09:10 IST on a trading day: "Market khulne wala hai.
    Market mode on karun?" — Haan / Abhi nahi / Roz khud karo. "Roz khud karo" turns the
-   suggestion into a daily switch. After the close, Market offers to step back.
+   suggestion into a daily switch (`PUT /v1/me/mode/daily`): Market comes on by itself at
+   09:10 until the 15:30 close, unless the person is in Kaam, where it only offers. After the
+   close, a Market mode the person chose offers to step back to the mode before it. A trading
+   day is one the market feed says opens (`preopen` or `open` at 09:10): no feed, no offer.
+   The offer is a `mode_suggestion` frame to the devices (`event: mode_suggestion` on the
+   web app): `{"type": "mode_suggestion", "mode": "market", "text": "...", "daily": true}`,
+   `daily` saying whether to show "Roz khud karo". `src/ira/marketday.py`.
 
 ## Rules no mode breaks
 
