@@ -61,6 +61,7 @@ from ira.store import Store
 from ira.tools.actions import ActionGuard, PendingAction
 from ira.tools.personal import UNTRUSTED_RULE, PersonalTool, is_no, is_yes, wrap_untrusted
 from ira.tools.registry import Tool, ToolError, ToolRegistry, validation_message
+from ira.modes import ModeKeeper, confirmation, prompt_lines, switch_request
 from ira.usersettings import UserSettings, language_rule, now_for
 
 log = logging.getLogger("ira.assistant")
@@ -430,6 +431,8 @@ class Assistant:
         # What the person let Ira learn about them and approved, for their prompt.
         self.memory = memory
         self.clock: Callable[[], float] = time.time  # for the time in the prompt
+        # Market, Kaam or Sukoon: how Ira talks to each person right now (docs/design/modes.md).
+        self.modes = ModeKeeper(self.user_settings, clock=lambda: self.clock())
         # The businesses the person works with, as they described them.
         self.businesses: Callable[[int | None], list[str]] | None = None
         # What the person's devices can do but they have not switched on, one line a device.
@@ -494,6 +497,9 @@ class Assistant:
             now=f"{now:%H:%M} ({now:%I:%M %p}), {zone}",
             languages=language_rule(prefs),
         )
+        mode_lines = prompt_lines(self.modes.get(user_id).mode)
+        if mode_lines:
+            prompt += f"{mode_lines}\n"
         if spoken:
             prompt += f"- {SPOKEN_RULE}\n"
         if here is not None:
@@ -648,6 +654,18 @@ class Assistant:
         if not text:
             yield {"type": "done", "text": "", "model": None}
             return
+        if user_id is not None:
+            # "Ira, market mode": switched at once, without a model and without a cost.
+            name = (self.user_settings.get(user_id).assistant_name or self.name).lower()
+            requested = switch_request(
+                text, names=(name, f"hey {name}", "ira", "hey ira", "इरा", "हे इरा")
+            )
+            if requested is not None:
+                self.modes.set(user_id, requested, "voice")
+                message = confirmation(requested)
+                yield {"type": "delta", "text": message}
+                yield {"type": "done", "text": message, "model": None}
+                return
 
         self.conversations.ensure(conversation_id, channel=channel, user_id=user_id)
         if device_id is not None:
