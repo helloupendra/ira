@@ -21,8 +21,10 @@
   <script src="/theme.js?v=25"></script>
   <link rel="stylesheet" href="/tokens.css?v=24">
   <link rel="stylesheet" href="/style.css?v=34">
-  <script src="/app.js?v=30" defer></script>
-  <script src="/personal.js?v=34" defer></script>
+  <link rel="stylesheet" href="/modes.css?v=1">
+  <script src="/app.js?v=31" defer></script>
+  <script src="/modes.js?v=1" defer></script>
+  <script src="/personal.js?v=35" defer></script>
   <script src="/live.js?v=28" defer></script>
 </head>
 <body>
@@ -112,15 +114,27 @@
               <rect class="bar" x="17" y="6" width="3" height="20" rx="1.5"/>
               <rect class="bar" x="22" y="11" width="3" height="10" rx="1.5"/>
             </svg>
+            <!-- With modes on, modes.js draws the mark here: a pearl, a ring or five bars. -->
+            <canvas class="mode-mark" aria-hidden="true"></canvas>
           </button>
           <h2 id="hello" class="hello">Good <em>evening</em>.</h2>
           <p id="hero-hint" class="hero-hint">Tap to talk, or type below.</p>
+          <!-- Market mode: readings pinned round the ring, from the price feed (/v1/me/market).
+               Dashes until it answers; GIFT Nifty and the chip only when it sends them. -->
+          <div id="mode-readings" class="mode-readings" aria-label="Market readings">
+            <span data-reading="NIFTY"><i>NIFTY 50</i><b>—</b><em></em></span>
+            <span data-reading="BANKNIFTY"><i>BANK NIFTY</i><b>—</b><em></em></span>
+            <span data-reading="SENSEX"><i>SENSEX</i><b>—</b><em></em></span>
+            <span data-reading="GIFT" hidden><i>GIFT NIFTY</i><b>—</b><em></em></span>
+            <p id="mode-chip" class="chip" hidden></p>
+          </div>
         </div>
         <ol id="messages" class="messages" aria-label="Conversation"></ol>
       </div>
 
       <p id="status" class="status" role="status"></p>
       <div id="announce" class="sr-only" aria-live="polite"></div>
+      <div id="mode-hud" class="mode-hud" aria-hidden="true" hidden><canvas class="mode-mark"></canvas><span></span></div>
 
       <form id="composer" class="composer">
         <button id="mic" type="button" class="voice-mark mic" aria-label="Tap to talk" aria-pressed="false">
@@ -141,6 +155,19 @@
       </form>
 
       <div id="now" class="now" aria-label="Now" hidden></div>
+
+      <!-- Ira's mode: Sukoon (calm, where it always opens), Kaam (work), Market (trading). -->
+      <nav id="mode-switch" class="mode-switch" aria-label="Ira's mode" hidden>
+        <button type="button" data-mode="sukoon" aria-pressed="true" aria-label="Sukoon: calm" title="Sukoon">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle class="dot" cx="8" cy="8" r="5.4"/></svg>
+        </button>
+        <button type="button" data-mode="kaam" aria-pressed="false" aria-label="Kaam: work" title="Kaam">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path class="line" d="M2.2 6.6v2.8M5.1 4.8v6.4M8 3v10M10.9 4.8v6.4M13.8 6.6v2.8"/></svg>
+        </button>
+        <button type="button" data-mode="market" aria-pressed="false" aria-label="Market: trading" title="Market">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle class="line" cx="8" cy="8" r="4.6"/><path class="line" d="M8 .8v1.6M8 13.6v1.6M.8 8h1.6M13.6 8h1.6"/></svg>
+        </button>
+      </nav>
 
       <div id="call-bar" class="listen call-bar" hidden>
         <svg id="call-meter" class="meter" viewBox="0 0 32 32" aria-hidden="true">
