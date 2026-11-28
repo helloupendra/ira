@@ -39,6 +39,7 @@ from ira.language import detect, in_dutch, written_in_latin
 from ira.models.base import ChatResponse, Message, StreamDone, TextDelta, ToolCall
 from ira.models.gateway import Gateway, GatewayError
 from ira.models.leaked import MarkupGate, before_markup, recover
+from ira.modes import ModeKeeper, confirmation, prompt_lines, switch_request
 from ira.promises import (
     PromiseGate,
     asks_about_mail,
@@ -61,7 +62,6 @@ from ira.store import Store
 from ira.tools.actions import ActionGuard, PendingAction
 from ira.tools.personal import UNTRUSTED_RULE, PersonalTool, is_no, is_yes, wrap_untrusted
 from ira.tools.registry import Tool, ToolError, ToolRegistry, validation_message
-from ira.modes import ModeKeeper, confirmation, prompt_lines, switch_request
 from ira.usersettings import UserSettings, language_rule, now_for
 
 log = logging.getLogger("ira.assistant")
