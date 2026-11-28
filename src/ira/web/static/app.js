@@ -210,6 +210,7 @@ function enterChat() {
   }
   if (canAsk && matchMedia("(hover: hover)").matches) $("#text").focus({ preventScroll: true });
   if (typeof IraPersonal !== "undefined") IraPersonal.entered(); // your devices' events
+  if (typeof IraModes !== "undefined") IraModes.entered(); // Ira always opens in Sukoon
 }
 
 function updateBanner() {
@@ -964,6 +965,7 @@ async function send(text, { voice = false, retry = false } = {}) {
   const textEl = $(".turn-text", li);
   const how = { tools: [], model: null };
   let full = "";
+  let switchedTo = null; // the mode, when this reply switched it
   setMode("thinking");
   setStatus("Thinking…");
   startWorking(li);
@@ -1011,6 +1013,7 @@ async function send(text, { voice = false, retry = false } = {}) {
         textEl.textContent = full;
         how.model = event.model || null;
         how.messageId = event.message_id || null;
+        switchedTo = event.mode || null;
       }
     }
     stopWorking();
@@ -1019,6 +1022,7 @@ async function send(text, { voice = false, retry = false } = {}) {
     remember({ role: "user", text });
     remember({ role: "ira", text: full, how });
     announce(full);
+    if (typeof IraModes !== "undefined") IraModes.replied(full, switchedTo); // a reply can switch the mode
     if (full && (speakOn() || voice)) await speak(full);
   } catch (error) {
     stopWorking();
@@ -1630,6 +1634,7 @@ const bars = {
 };
 
 function setBars(level) {
+  if (typeof IraModes !== "undefined") IraModes.level(level); // the mark moves with the voice too
   for (const set of Object.values(bars)) {
     set.forEach((bar, i) => {
       const max = 30 / REST_HEIGHTS[i];
