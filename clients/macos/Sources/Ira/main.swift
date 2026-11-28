@@ -71,6 +71,12 @@ struct NoToolsAtAll: ToolRunner {
     func call(_ name: String, args: JSONValue) async throws -> JSONValue { throw ToolFailure("no tools") }
 }
 
+// IRA_SNAPSHOT_MODES=<folder>: the three modes' looks and the changes between them, drawn
+// into PNGs from sample lines, with no Keychain, pairing or server (see ModeSnapshot).
+if let folder = ProcessInfo.processInfo.environment["IRA_SNAPSHOT_MODES"], !folder.isEmpty {
+    MainActor.assumeIsolated { ModeSnapshot.run(into: URL(fileURLWithPath: folder)) }
+}
+
 // IRA_SNAPSHOT=<folder>: the window drawn into PNGs, nothing on screen (see Snapshot).
 if let folder = ProcessInfo.processInfo.environment["IRA_SNAPSHOT"], !folder.isEmpty {
     MainActor.assumeIsolated { Snapshot.run(into: URL(fileURLWithPath: folder)) }
