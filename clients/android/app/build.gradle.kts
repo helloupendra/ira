@@ -22,7 +22,7 @@ android {
         applicationId = "io.github.helloupendra.ira"
         minSdk = 29
         targetSdk = 37
-        versionCode = 4
+        versionCode = 5
         versionName = "0.4.0"
     }
 
