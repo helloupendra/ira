@@ -116,6 +116,10 @@ struct KaamLook: View {
     }
 
     private var second: some View {
+        Scrolling { secondPanes }
+    }
+
+    private var secondPanes: some View {
         VStack(spacing: 7) {
             if let feed = deck.market.feed {
                 market(feed).modeBlock(stage, .kaam, 1)
@@ -127,10 +131,13 @@ struct KaamLook: View {
             }
             log.modeBlock(stage, .kaam, 2)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private var third: some View {
+        Scrolling { thirdPanes }
+    }
+
+    private var thirdPanes: some View {
         VStack(spacing: 7) {
             if let urgent = deck.urgent { urgentPane(urgent).modeBlock(stage, .kaam, 1) }
             if let offer = deck.suggestion { suggestionPane(offer).modeBlock(stage, .kaam, 1) }
@@ -141,7 +148,6 @@ struct KaamLook: View {
             }
             if !deck.doneToday.isEmpty { doneToday.modeBlock(stage, .kaam, 5) }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: Panes
@@ -187,19 +193,10 @@ struct KaamLook: View {
     private var transcript: some View {
         KaamPane(title: "transcript", right: conversation.listening ? "live" : conversation.busy ? "thinking" : "") {
             VStack(alignment: .leading, spacing: 6) {
-                let lines = KaamLook.lines(conversation.entries)
-                if lines.isEmpty && conversation.caption.isEmpty && !conversation.busy {
-                    Text("—").foregroundStyle(Palette.dim)
-                }
-                ForEach(lines) { line in
-                    switch line.role {
-                    case .you: Text("> " + line.text.lowercased()).foregroundStyle(Palette.bright)
-                    case .ira: Text(AnswerText.attributed(line.text, down: Palette.red, up: Palette.green)).foregroundStyle(Palette.ink)
-                    case .note: Text(line.text).foregroundStyle(Palette.dim)
-                    }
-                }
-                if !conversation.caption.isEmpty {
-                    Text("> " + conversation.caption.lowercased()).foregroundStyle(Palette.dim)
+                // What fits; a long conversation scrolls, kept at its end.
+                ViewThatFits(in: .vertical) {
+                    transcriptLines
+                    Scrolling(anchor: .bottom) { transcriptLines }
                 }
                 if conversation.busy {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -214,8 +211,31 @@ struct KaamLook: View {
                 ask
             }
             .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var transcriptLines: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let lines = KaamLook.lines(conversation.entries, last: 5)
+            if lines.isEmpty && conversation.caption.isEmpty && !conversation.busy {
+                Text("—").foregroundStyle(Palette.dim)
+            }
+            ForEach(lines) { line in
+                switch line.role {
+                case .you: Text("> " + line.text.lowercased()).foregroundStyle(Palette.bright).lineLimit(4)
+                case .ira:
+                    Text(AnswerText.attributed(line.text, down: Palette.red, up: Palette.green))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(line.id == lines.last(where: { $0.role == .ira })?.id ? 14 : 3)
+                case .note: Text(line.text).foregroundStyle(Palette.dim).lineLimit(2)
+                }
+            }
+            if !conversation.caption.isEmpty {
+                Text("> " + conversation.caption.lowercased()).foregroundStyle(Palette.dim)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The prompt: type to Ira; esc gives the keys back.

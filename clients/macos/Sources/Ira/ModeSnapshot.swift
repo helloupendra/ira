@@ -186,6 +186,17 @@ enum ModeSnapshot {
         settle()
         save(windowImage(scene), to: folder, "market-tier3.png")
 
+        // Kaam with a long conversation: the transcript keeps to its pane, at its end.
+        sample(scene, answer: answers[.kaam]!)
+        let long = String(repeating: "Kal subah 9 baje Hotmess wale client ki call hai, aur uske pehle invoice bhejna hai. ", count: 5)
+        scene.conversation.entries = [
+            Entry(role: .you, text: "Ira, kal ka plan kya hai?"), Entry(role: .ira, text: long),
+            Entry(role: .you, text: "Aur server?"), Entry(role: .ira, text: long),
+        ] + scene.conversation.entries
+        scene.stage.show(.kaam)
+        settle()
+        save(windowImage(scene), to: folder, "kaam-long.png")
+
         // Kaam with nothing waiting, no feed on the server, no tasks: the panes are left out.
         sample(scene, answer: answers[.kaam]!)
         scene.conversation.entries.removeLast()

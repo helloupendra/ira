@@ -146,3 +146,19 @@ extension EnvironmentValues {
         set { self[ModePictureKey.self] = newValue }
     }
 }
+
+/// A column that scrolls when it holds more than the window; drawn whole in a picture, where
+/// a scroll view cannot be drawn.
+struct Scrolling<Content: View>: View {
+    var anchor: UnitPoint = .top
+    @ViewBuilder let content: Content
+    @Environment(\.modePicture) private var picture
+
+    var body: some View {
+        if picture {
+            content.frame(maxHeight: .infinity, alignment: anchor == .bottom ? .bottom : .top).clipped()
+        } else {
+            ScrollView(showsIndicators: false) { content }.defaultScrollAnchor(anchor)
+        }
+    }
+}
