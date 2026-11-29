@@ -8,6 +8,11 @@ Anyone can now run Ira as their own assistant, on their own server or as one
 person on a shared one. Everything below is per person and off until they
 switch it on.
 
+- **A new icon: Ira's pearl.** On the web app, Android (with a themed icon),
+  iPhone, the Mac and Windows, the icon is now the pearl Ira opens with, lit,
+  on ink. `scripts/make_icons.py` draws every size from one master drawing,
+  `src/ira/web/static/icon.svg`.
+
 - **Ira for Mac is an app with its own window.** In the Dock and Cmd-Tab, with
   a standard menu bar, one window with a sidebar: Chat full size with today's
   conversations to switch between, Drop with every item and what can be done
