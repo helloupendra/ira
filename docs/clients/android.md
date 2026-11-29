@@ -513,7 +513,7 @@ listing** ([help](https://support.google.com/googleplay/android-developer/answer
   requires the features that use these permissions to be "prominently
   documented and promoted in the app's description". A draft is
   [below](#a-draft-store-listing).
-- App icon 512 × 512 PNG (from `docs/assets/icon.svg`); feature graphic
+- App icon 512 × 512 PNG (`src/ira/web/static/icon-512-maskable.png`); feature graphic
   1024 × 500 JPEG or PNG without transparency; at least two phone
   screenshots (1080 × 1920 is the recommended size; up to 8). Use the
   fictional Sunrise Dental Clinic demo for screenshots, never your own data.
