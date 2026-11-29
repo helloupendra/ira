@@ -28,7 +28,8 @@ public abstract record AskEvent
     public sealed record Proposed(ProposedAction Action) : AskEvent;
     public sealed record Delta(string Text) : AskEvent;
     public sealed record Failed(string Message) : AskEvent;
-    public sealed record Done(string Text, string? Model, string ConversationId) : AskEvent;
+    /// <summary>The answer. <see cref="Mode"/> is set when the turn switched the mode ("market mode").</summary>
+    public sealed record Done(string Text, string? Model, string ConversationId, string? Mode = null) : AskEvent;
 }
 
 /// <summary>What happened to an action after Yes, No or the PIN (<c>ActionOutcome</c>).</summary>
@@ -98,6 +99,51 @@ public sealed class AskClient(HttpClient http, ServerAddress server, string toke
         {
             // gone already
         }
+    }
+
+    /// <summary><c>GET /v1/me/mode</c>: the person's mode now. A server without modes answers 404 (an <see cref="IraError"/>).</summary>
+    public async Task<ModeState> GetModeAsync(CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, server.Api("/v1/me/mode"));
+        return await ModeCallAsync(request, null, ct);
+    }
+
+    /// <summary><c>PUT /v1/me/mode</c>: the person chose a mode on this PC; every other device follows.</summary>
+    public async Task<ModeState> SetModeAsync(IraMode mode, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, server.Api("/v1/me/mode"))
+        {
+            Content = JsonContent.Create(new { mode = mode.Wire() }),
+        };
+        return await ModeCallAsync(request, mode, ct);
+    }
+
+    /// <summary><c>PUT /v1/me/mode/daily</c>: "Roz khud karo", Market mode by itself at each open (or not).</summary>
+    public async Task SetMarketDailyAsync(bool on, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, server.Api("/v1/me/mode/daily"))
+        {
+            Content = JsonContent.Create(new { market = on }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await Send(request, HttpCompletionOption.ResponseContentRead, ct);
+    }
+
+    private async Task<ModeState> ModeCallAsync(HttpRequestMessage request, IraMode? chosen, CancellationToken ct)
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var response = await Send(request, HttpCompletionOption.ResponseContentRead, ct);
+        JsonNode? body;
+        try
+        {
+            body = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct));
+        }
+        catch (JsonException)
+        {
+            body = null;
+        }
+        return ModeState.From(body)
+            ?? (chosen is { } mode ? new ModeState(mode, "hand") : throw new IraError("Your Ira's mode was not one this PC knows."));
     }
 
     public Task<ActionOutcome> CancelAsync(string actionId, CancellationToken ct = default) =>
@@ -195,7 +241,7 @@ public sealed class AskClient(HttpClient http, ServerAddress server, string toke
                 a["expires_at"] is JsonValue at && at.TryGetValue(out long seconds) ? seconds : 0)),
             "delta" => new AskEvent.Delta(S("text")),
             "error" => new AskEvent.Failed(S("message")),
-            "done" => new AskEvent.Done(S("text"), e["model"]?.GetValue<string>(), S("conversation_id")),
+            "done" => new AskEvent.Done(S("text"), e["model"]?.GetValue<string>(), S("conversation_id"), IraModes.Text(e["mode"])),
             _ => null,
         };
     }
