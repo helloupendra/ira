@@ -4,7 +4,8 @@ namespace Ira;
 
 /// <summary>
 /// Ira starting when the person signs in to Windows: a value under their own Run key (no
-/// administrator needed), which Settings switches on and off.
+/// administrator needed). On unless switched off in Settings (<see cref="IraKit.PcPreferences.StartAtLogin"/>),
+/// so a PC that restarted overnight has its Ira back before its person is.
 /// </summary>
 internal static class StartAtLogin
 {
@@ -20,16 +21,19 @@ internal static class StartAtLogin
         }
     }
 
+    /// <summary>Writes or removes the value; the value always names this copy of Ira, wherever it was moved.</summary>
     public static void Set(bool on)
     {
-        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) key.SetValue(Name, $"\"{Environment.ProcessPath}\"");
-        else key.DeleteValue(Name, throwOnMissingValue: false);
-    }
-
-    /// <summary>Points the value at this copy of Ira, when it is on and the app has moved.</summary>
-    public static void Refresh()
-    {
-        if (IsOn) Set(true);
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (on) key.SetValue(Name, $"\"{Environment.ProcessPath}\"");
+            else key.DeleteValue(Name, throwOnMissingValue: false);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            // A PC whose policy locks the Run key: Ira runs, it just does not start by itself.
+            System.Diagnostics.Trace.TraceWarning($"could not set Ira to start at sign-in: {e.GetType().Name}");
+        }
     }
 }

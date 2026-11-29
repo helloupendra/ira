@@ -32,6 +32,8 @@ internal sealed class SettingsWindow : Window
     private readonly StackPanel _settingsPage = new() { Spacing = 8 };
     private readonly StackPanel _readPage = new() { Spacing = 8, Visibility = Visibility.Collapsed };
     private readonly ComboBox _shortcut = new() { MinWidth = 220 };
+    private readonly ComboBox _keepAwake = new() { Header = "Keep this PC awake for Ira", MinWidth = 360 };
+    private readonly TextBlock _keepAwakeNow = Note("");
     private readonly TextBlock _shortcutProblem = Note("");
     private readonly StackPanel _folders = new() { Spacing = 4 };
     private readonly StackPanel _skills = new() { Spacing = 4 };
@@ -100,8 +102,25 @@ internal sealed class SettingsWindow : Window
         _shortcut.SelectionChanged += (_, _) => OnShortcutChosen();
         var addFolder = new Button { Content = "Add a folder…" };
         addFolder.Click += async (_, _) => await AddFolderAsync();
-        var startAtLogin = new ToggleSwitch { Header = "Start Ira when you sign in to Windows", IsOn = StartAtLogin.IsOn };
-        startAtLogin.Toggled += (_, _) => StartAtLogin.Set(startAtLogin.IsOn);
+        var startAtLogin = new ToggleSwitch
+        {
+            Header = "Start Ira when you sign in to Windows",
+            IsOn = _controller.Preferences.StartAtLogin && StartAtLogin.IsOn,
+        };
+        startAtLogin.Toggled += (_, _) =>
+        {
+            _controller.SavePreferences(_controller.Preferences with { StartAtLogin = startAtLogin.IsOn });
+            StartAtLogin.Set(startAtLogin.IsOn);
+        };
+        _keepAwake.ItemsSource = KeepAwakeChoices.All.Select(c => c.Words()).ToList();
+        _keepAwake.SelectedIndex = KeepAwakeChoices.All.ToList().IndexOf(_controller.Preferences.KeepAwakeChoice);
+        _keepAwake.SelectionChanged += (_, _) =>
+        {
+            if (_keepAwake.SelectedIndex < 0) return;
+            var choice = KeepAwakeChoices.All[_keepAwake.SelectedIndex];
+            if (choice != _controller.Preferences.KeepAwakeChoice)
+                _controller.SavePreferences(_controller.Preferences with { KeepAwake = choice.Wire() });
+        };
 
         Add(_settingsPage,
             Heading("Shortcut"),
@@ -113,8 +132,16 @@ internal sealed class SettingsWindow : Window
                 + "added to what Ira may use. AppData, .ssh, hidden files and key files stay off wherever they are."),
             _folders,
             addFolder,
-            Heading("Starting"),
+            Heading("Starting and staying on"),
             startAtLogin,
+            Note("Ira keeps working while this PC is locked: its connection stays up, and what does not need the "
+                + "screen (your files, opening apps and links) still works. The screen, browser, clipboard and control "
+                + "skills wait until you unlock. Close the panel as often as you like: only Quit Ira stops it."),
+            _keepAwake,
+            Note("Keep this PC awake for Ira: Windows' own sleep waits while this holds, and the screen still turns off "
+                + "and locks. Whatever you choose, it stays awake while Ira is doing something on it. Closing a laptop's "
+                + "lid, pressing its power button or choosing Sleep still puts it to sleep."),
+            _keepAwakeNow,
             Heading("Approving with Windows Hello"),
             Note("Confirm what needs your PIN with your face, finger or Windows Hello PIN instead. Setting it up asks "
                 + "your Ira PIN once."),
@@ -156,6 +183,9 @@ internal sealed class SettingsWindow : Window
 
     private void Render()
     {
+        _keepAwakeNow.Text = _controller.Awake.Reason is { } why
+            ? $"Now: keeping this PC awake ({why})."
+            : "Now: Windows may let this PC sleep as it usually does.";
         _folders.Children.Clear();
         var chosen = _controller.Preferences.Folders;
         if (chosen.Count == 0) _folders.Children.Add(Note("Your user folder"));

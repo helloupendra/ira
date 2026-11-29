@@ -10,6 +10,7 @@ namespace Ira;
 /// <summary>
 /// Ira for Windows lives in the tray: no window at start (except the first time, to pair),
 /// the panel on its shortcut (Ctrl+Alt+Space unless changed in Settings) or a click on the tray icon.
+/// It starts at sign-in and stays on, connected, while the PC is locked; only Quit stops it.
 /// </summary>
 public partial class App : Application
 {
@@ -57,8 +58,11 @@ public partial class App : Application
         _panel = new PanelWindow(Controller, _drop, Quit);
         _panel.SettingsRequested += () => OpenSettings();
         _tray.ToolTipText = $"Ira ({_panel.Shortcut.Name})";
-        StartAtLogin.Refresh();
+        // On unless the person switched it off: Ira is meant to be there whenever the PC is.
+        StartAtLogin.Set(Controller.Preferences.StartAtLogin);
         Controller.EventReceived += e => _notes.Show(e.Title, e.Text);
+        Controller.ModeSuggested += OfferMode;
+        _notes.Invoked += args => _ = OnModeButtonAsync(args);
         _inbox.Received += message =>
         {
             if (message.Files.Length > 0) _ = _drop.SendFilesAsync(message.Files);
@@ -127,6 +131,24 @@ public partial class App : Application
         _settings.Activate();
     }
 
+    /// <summary>The context's offer ("Market khulne wala hai..."): Haan, Abhi nahi and, when daily, Roz khud karo.</summary>
+    private void OfferMode(IraKit.ModeSuggestion offer)
+    {
+        var mode = IraKit.IraModes.Wire(offer.Mode);
+        List<(string Label, string Action, string? Target)> buttons = [("Haan", "mode", mode), ("Abhi nahi", "mode_not_now", null)];
+        if (offer.Daily) buttons.Add(("Roz khud karo", "mode_daily", mode));
+        _notes!.Show($"{IraKit.IraModes.Label(offer.Mode)} mode?", offer.Text, [.. buttons]);
+    }
+
+    private async Task OnModeButtonAsync(IDictionary<string, string> args)
+    {
+        var action = args.TryGetValue("action", out var a) ? a : "";
+        if (action is not ("mode" or "mode_daily")) return;
+        if (IraKit.IraModes.FromWire(args.TryGetValue("id", out var id) ? id : null) is not { } mode) return;
+        if (await Controller.ChooseModeAsync(mode, daily: action == "mode_daily") is { } problem)
+            _notes!.Show("The mode did not change", problem);
+    }
+
     /// <summary>Runs a Drop action, or opens the pairing page when there is nothing to send with.</summary>
     private void Paired(Action action)
     {
@@ -136,9 +158,10 @@ public partial class App : Application
 
     private static MenuFlyoutItem Item(string text, Action run) => new() { Text = text, Command = new Command(run) };
 
+    /// <summary>The only way Ira stops: closing the panel (Alt+F4, Esc, a click away) only hides it.</summary>
     private void Quit()
     {
-        Controller.Stop();
+        Controller.Shutdown();
         ForegroundTracker.Stop();
         _inbox.Dispose();
         _notes?.Dispose();

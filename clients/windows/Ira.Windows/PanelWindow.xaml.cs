@@ -69,6 +69,14 @@ public sealed partial class PanelWindow : Window
         _copyLatestKey = new GlobalHotkey(_hwnd, 0x1A3, GlobalHotkey.MOD_SHIFT, GlobalHotkey.VK_C);
         _copyLatestKey.Pressed += () => { if (_controller.IsPaired) _ = _drop.CopyLatestAsync(); };
 
+        // The person's mode, the same on every device: switching here switches them all.
+        foreach (var mode in IraModes.All)
+        {
+            var item = new RadioMenuFlyoutItem { Text = $"{mode.Label()} · {mode.Mood()}", GroupName = "Mode", Tag = mode };
+            item.Click += async (_, _) => await ChooseModeAsync(mode);
+            ModeMenu.Items.Add(item);
+        }
+
         _controller.Changed += Render;
         _controller.SkillsToAllow += OnSkillsToAllow;
         _drop.Changed += RenderDrop;
@@ -158,6 +166,11 @@ public sealed partial class PanelWindow : Window
         BackButton.Visibility = paired && _pairAgain ? Visibility.Visible : Visibility.Collapsed;
         ForgetItem.IsEnabled = paired;
         AssistantName.Text = _controller.Settings?.Assistant ?? "Ira";
+        var mode = paired ? _controller.Mode : null;
+        ModeText.Text = mode is null ? "" : mode.Words;
+        ModeMenu.Visibility = paired && _controller.ModesKnown ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var item in ModeMenu.Items.OfType<RadioMenuFlyoutItem>())
+            item.IsChecked = mode is not null && item.Tag is IraMode shown && shown == mode.Mode;
 
         var host = _controller.Server?.Host;
         (StateDot.Fill, StateText.Text) = !paired ? (Brush("SystemFillColorNeutralBrush"), "Not paired")
@@ -297,6 +310,7 @@ public sealed partial class PanelWindow : Window
             NewConversation();
             Render();
             AddNote($"Paired as {result.Label}. Ask {result.Name} anything.");
+            AddNote("Ira now starts when you sign in to Windows and keeps working while this PC is locked. Settings has both.");
             AskBox.Focus(FocusState.Programmatic);
         }
         catch (IraError error)
@@ -365,6 +379,15 @@ public sealed partial class PanelWindow : Window
     }
 
     private void OnQuit(object sender, RoutedEventArgs e) => _quit();
+
+    private async Task ChooseModeAsync(IraMode mode)
+    {
+        if (await _controller.ChooseModeAsync(mode) is not { } problem) return;
+        EmptyHint.Visibility = Visibility.Collapsed;
+        AddProblem(problem);
+        Render(); // the radio back on the mode that is really on
+        ScrollToEnd();
+    }
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
@@ -584,8 +607,10 @@ public sealed partial class PanelWindow : Window
                     case AskEvent.Failed failed:
                         AddProblem(failed.Message);
                         break;
-                    case AskEvent.Done done when !string.IsNullOrWhiteSpace(done.Text):
-                        (reply ??= AddBubble("", mine: false)).Text = done.Text;
+                    case AskEvent.Done done:
+                        // "market mode" typed here: the mode changes on this PC at once, the rest follow the server.
+                        _controller.FollowMode(done.Mode);
+                        if (!string.IsNullOrWhiteSpace(done.Text)) (reply ??= AddBubble("", mine: false)).Text = done.Text;
                         break;
                 }
                 ScrollToEnd();
