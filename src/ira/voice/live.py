@@ -509,6 +509,7 @@ class LiveCall:
         sentences = Sentences()
         message_id = None
         final = ""
+        switched = None  # the mode, when this turn's words switched it
         try:
             async with self.model_lock:  # one answer at a time keeps the conversation whole
                 assistant = self.runtime.assistant
@@ -580,6 +581,7 @@ class LiveCall:
                         turn.written = True
                         final = event.get("text") or ""
                         message_id = event.get("message_id")
+                        switched = event.get("mode")
             for sentence in sentences.flush():
                 self._queue(turn, speech, sentence)
         except Exception as exc:
@@ -603,16 +605,17 @@ class LiveCall:
                 speaker.cancel()  # nothing more of it will be said: no need to wait for a voice
             with contextlib.suppress(Exception, asyncio.CancelledError):
                 await speaker
-        await self.send(
-            {
-                "type": "done",
-                "turn": turn.number,
-                "text": final,
-                "message_id": message_id,
-                "interrupted": turn.interrupted,
-                "timings": turn.timings,
-            }
-        )
+        done = {
+            "type": "done",
+            "turn": turn.number,
+            "text": final,
+            "message_id": message_id,
+            "interrupted": turn.interrupted,
+            "timings": turn.timings,
+        }
+        if switched:  # "Ira, kaam shuru" said in a call: the app switches at once
+            done["mode"] = switched
+        await self.send(done)
         if self.current is turn:
             self.current = None
 
