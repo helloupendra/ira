@@ -124,7 +124,7 @@ PIXEL_TOOLS = {
 }
 
 
-def world(script: list[Any], offline: tuple[str, ...] = ()):
+def world(script: list[Any], offline: tuple[str, ...] = (), mac_tools: dict[str, Any] = MAC_TOOLS):
     provider = ScriptedProvider(script)
     runtime = make_runtime(provider=provider)
     runtime.test_provider = provider
@@ -132,7 +132,7 @@ def world(script: list[Any], offline: tuple[str, ...] = ()):
     devices = runtime.hub.devices
     ids: dict[str, Any] = {}
     for name, kind, label, tools in (
-        ("mac", "mac", "MacBook", MAC_TOOLS),
+        ("mac", "mac", "MacBook", mac_tools),
         ("pixel", "android", "Pixel 7", PIXEL_TOOLS),
     ):
         skills = sorted({t.skill for t in tools.values()})
@@ -221,6 +221,21 @@ async def test_changing_something_elsewhere_is_not_on_offer_unnamed():
     assert "timer_set" not in offered(runtime)
     assert ran == []
     assert "did not name" in last_result(runtime)
+
+
+async def test_an_act_that_waits_for_a_yes_elsewhere_is_on_offer_unnamed():
+    # 29 Nov 2026: from the Pixel, "openfno mein naya Claude session on karo" got "I have no tool
+    # for that": the Mac's code_task_start, which waits for a yes anyway, was not on offer.
+    start = DeviceTool("code_task_start", "Start a coding task.", NOTHING, "tasks", 2)
+    script = [call("code_task_start"), "code_task_start", "MacBook par shuru karun? Haan boliye."]
+    runtime, owner, ids, ran = world(script, mac_tools={**MAC_TOOLS, "code_task_start": start})
+    await turn(runtime, owner, "openfno mein naya Claude session on karo", ids["pixel"])
+    assert "code_task_start" in offered(runtime)
+    assert ran == []  # nothing runs before their yes
+    result = last_result(runtime)
+    assert "pending_confirmation" in result and "MacBook" in result
+    # What runs at once on a device they did not name stays off the table.
+    assert "app_open" not in offered(runtime)
 
 
 async def test_an_open_approval_counts_as_naming_it():

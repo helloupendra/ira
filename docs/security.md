@@ -237,6 +237,12 @@ no answer from the check lets the read go on: it goes only to the person.
 so "what does the timer say" does not become "may I open the app?". No answer from the check puts
 the card to them all the same: the card is what stops it.
 
+**An act on a device they did not name.** Talking from one device, an act that runs at once on
+another (a tap, opening an app) is on offer only when this message names that device. An act that
+waits for their yes anyway (starting a coding task on the Mac from the phone) stays on offer
+unnamed: its card says which device it runs on, and the check above still decides whether it may
+be put to them at all.
+
 ## Approvals: fewer PINs for one task
 
 Controlling a phone or a Mac takes many small steps (open YouTube, tap

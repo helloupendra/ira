@@ -1963,6 +1963,12 @@ def _not_on_offer(
         )
     if here is None or tool.tier < 1 or here in devices or devices & approved:
         return None
+    if tool.tier >= 2:
+        # It waits for their yes on a card that names the device (`_elsewhere`), and a card
+        # nobody asked for is refused: naming the device in this very sentence adds nothing.
+        # 29 Nov 2026: from the Pixel, "openfno mein naya Claude session on karo" and then a plain
+        # "haan" got "I have no tool for that", the Mac's code_task_start not being on offer.
+        return None
     return (
         f"Not run: {tool.name} changes something on {tool.label}, and the person did not name "
         f"it. Ask whether they mean {tool.label}."
