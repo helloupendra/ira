@@ -1,0 +1,88 @@
+/* Your feed (feed.js): categories, their sections, and the messages, newest first. Kept plain
+   and on the shared tokens, so a later design can restyle it in one place. */
+
+.feed { display: grid; gap: var(--s-3); min-width: 0; }
+.feed-nav { display: grid; gap: var(--s-2); min-width: 0; }
+.feed-tabs {
+  display: flex;
+  gap: var(--s-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--s-1));
+  padding: 2px var(--s-1);
+}
+.feed-tabs::-webkit-scrollbar { display: none; }
+.feed-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 var(--s-3);
+  font: inherit;
+  font-size: var(--text-s);
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--ease), color var(--ease);
+}
+.feed-tab:hover { color: var(--text); background: var(--fill); }
+.feed-tab:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.feed-tab[aria-selected="true"] { color: #eafff7; background: var(--deep); border-color: var(--deep); }
+.feed-categories .feed-tab { font-size: var(--text-m); font-weight: 600; min-height: 38px; }
+.feed-count { font-variant-numeric: tabular-nums; opacity: 0.7; }
+.feed-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--accent); }
+.feed-dot[hidden] { display: none; }
+[data-panel="feed"] .feed-dot { margin-left: auto; }
+.menu-link[data-panel="feed"] .feed-dot { margin-right: var(--s-2); }
+
+.feed-items { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); min-width: 0; }
+.feed-item {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  padding: var(--s-3);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.feed-item[data-severity="warn"] { border-left: 3px solid var(--warn); }
+.feed-item[data-severity="high"] { border-left: 3px solid var(--danger); }
+.feed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.feed-item-section { font-weight: 600; color: var(--text); }
+.feed-time { font-variant-numeric: tabular-nums; }
+.chip.feed-severity.warn { color: var(--warn); background: var(--warn-soft); }
+.chip.feed-severity.high { color: var(--danger); background: var(--danger-soft); }
+.feed-text {
+  margin: 0;
+  font-size: var(--text-m);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feed-text a { color: var(--accent); text-underline-offset: 2px; }
+.feed-text pre {
+  margin: var(--s-1) 0;
+  padding: var(--s-2);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  white-space: pre-wrap;
+  background: var(--bg-sunken);
+  border-radius: var(--radius-s);
+}
+.feed-text blockquote { margin: var(--s-1) 0; padding-left: var(--s-3); color: var(--muted); border-left: 2px solid var(--line-strong); }
+.feed-empty { margin: 0; padding: var(--s-4); text-align: center; border: 1px dashed var(--line); border-radius: 14px; }
+.feed-empty[hidden],
+.feed-more[hidden] { display: none; }
+.panel-body .feed-more { justify-self: center; }

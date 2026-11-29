@@ -3,7 +3,7 @@
 // audio and actions must always come from the server, never from a cache.
 // It also takes what is shared to the installed app (Share → Ira) for Drop.
 
-const CACHE = "ira-shell-v44";
+const CACHE = "ira-shell-v45";
 const SHARE = "ira-share";
 const SHELL = [
   "/",
@@ -11,10 +11,12 @@ const SHELL = [
   "/app.js",
   "/theme.js",
   "/modes.js",
+  "/feed.js",
   "/personal.js",
   "/live.js",
   "/style.css",
   "/modes.css",
+  "/feed.css",
   "/tokens.css",
   "/recorder-worklet.js",
   "/manifest.webmanifest",

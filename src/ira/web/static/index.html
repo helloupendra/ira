@@ -22,10 +22,12 @@
   <link rel="stylesheet" href="/tokens.css?v=24">
   <link rel="stylesheet" href="/style.css?v=35">
   <link rel="stylesheet" href="/modes.css?v=1">
-  <script src="/markup.js?v=1" defer></script>
+  <link rel="stylesheet" href="/feed.css?v=1">
+  <script src="/markup.js?v=2" defer></script>
   <script src="/app.js?v=32" defer></script>
   <script src="/modes.js?v=1" defer></script>
-  <script src="/personal.js?v=35" defer></script>
+  <script src="/feed.js?v=1" defer></script>
+  <script src="/personal.js?v=36" defer></script>
   <script src="/live.js?v=28" defer></script>
 </head>
 <body>
@@ -74,6 +76,8 @@
           New conversation
         </button>
         <nav class="side-nav" aria-label="Your Ira">
+          <!-- Only for the feed's owner: feed.js shows it when the server has a feed for them. -->
+          <button type="button" class="side-link" data-panel="feed" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 9 12l4 3 7-8"/><path d="M15 7h5v5"/></svg> Your feed <span class="feed-dot" aria-label="new" hidden></span></button>
           <button type="button" class="side-link" data-panel="devices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="10" rx="1.5"/><path d="M7 19h5"/><rect x="18" y="8" width="3.5" height="11" rx="1"/></svg> Your devices</button>
           <button type="button" class="side-link" data-panel="assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg> Name, languages, search</button>
           <button type="button" class="side-link" data-panel="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg> What Ira did</button>
@@ -253,6 +257,7 @@
         </form>
       </div>
       <nav class="menu-section menu-nav" aria-label="Your Ira">
+        <button type="button" class="menu-link" data-panel="feed" hidden><span>Your feed: Market and more</span> <span class="feed-dot" aria-label="new" hidden></span></button>
         <p class="menu-label">Devices</p>
         <button type="button" class="menu-link" data-panel="drop" hidden>Drop: send to your devices</button>
         <button type="button" class="menu-link" data-panel="devices">Your devices</button>

@@ -127,7 +127,9 @@ const IraPersonal = (() => {
 
   // --- the panel sheet --------------------------------------------------------------
 
+  const hasFeed = () => typeof IraFeed !== "undefined" && IraFeed.available();
   const PANELS = {
+    feed: { title: "Your feed", render: (body) => IraFeed.render(body) },
     drop: { title: "Drop", render: renderDrop },
     devices: { title: "Your devices", render: renderDevices },
     assistant: { title: "Your assistant", render: renderAssistant },
@@ -141,7 +143,7 @@ const IraPersonal = (() => {
 
   function open(name) {
     const panel = Object.hasOwn(PANELS, name) ? PANELS[name] : null; // "constructor" is no panel
-    if (!panel || (name === "drop" && !canDrop())) return Promise.resolve();
+    if (!panel || (name === "drop" && !canDrop()) || (name === "feed" && !hasFeed())) return Promise.resolve();
     $("#menu").close();
     $("#panel-title").textContent = panel.title;
     const body = $("#panel-body");
@@ -810,6 +812,14 @@ const IraPersonal = (() => {
       }
     });
     events.addEventListener("open", dropCatchUp);
+    // A new item in your feed (sent only to the feed's owner).
+    events.addEventListener("feed", (message) => {
+      try {
+        if (typeof IraFeed !== "undefined") IraFeed.pushed(JSON.parse(message.data));
+      } catch {
+        /* not a frame this app knows */
+      }
+    });
     // Another device, or the person's own words elsewhere, changed the mode; or Ira offers one.
     for (const [kind, take] of [["mode", "pushed"], ["mode_suggestion", "suggested"]]) {
       events.addEventListener(kind, (message) => {
@@ -2150,6 +2160,7 @@ const IraPersonal = (() => {
 
   function entered() {
     showDrop();
+    if (typeof IraFeed !== "undefined") IraFeed.entered();
     startEvents();
     openFromLink();
     takeShared().catch(() => {});
@@ -2158,6 +2169,7 @@ const IraPersonal = (() => {
   function left() {
     stopEvents();
     forgetDrop();
+    if (typeof IraFeed !== "undefined") IraFeed.left();
   }
 
   if (state.info) entered(); // app.js may have entered the chat already
