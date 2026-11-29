@@ -28,7 +28,7 @@ if "LIMIT" in prompt:
     print(json.dumps({"type": "result", "subtype": "success", "is_error": True,
                       "result": "Claude AI usage limit reached|1764400000"}))
 elif "CRASH" in prompt:
-    sys.stderr.write("Invalid API key · Please run /login\n"); sys.exit(1)
+    sys.stderr.write("Invalid API key - Please run /login\n"); sys.exit(1)
 elif "SLEEP" in prompt:
     import time; time.sleep(5)
 elif "CALL" in prompt:
@@ -52,7 +52,7 @@ TOOLS = [
 @pytest.fixture
 def mind(tmp_path, monkeypatch):
     script = tmp_path / "claude.py"
-    script.write_text(FAKE)
+    script.write_text(FAKE, encoding="utf-8")
     record = tmp_path / "record.json"  # the fake writes it beside itself: it gets no other env
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-test")  # pragma: allowlist secret
     provider = ClaudeCodeProvider(
