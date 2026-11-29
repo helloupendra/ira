@@ -1,10 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <symbol id="mark" viewBox="0 0 32 32">
-    <rect width="32" height="32" rx="8" fill="#1f6f5c"/>
-    <rect x="7" y="13" width="3" height="6" rx="1.5" fill="#fff"/>
-    <rect x="12" y="9" width="3" height="14" rx="1.5" fill="#fff"/>
-    <rect x="17" y="6" width="3" height="20" rx="1.5" fill="#fff"/>
-    <rect x="22" y="11" width="3" height="10" rx="1.5" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Ira's mark: the pearl Ira opens with (Sukoon), lit, on ink.
+
+       This is the master drawing. scripts/make_icons.py draws every other icon from it
+       (the web app's PNGs, Android, iPhone, the Mac and Windows), taking the pieces by
+       their ids: "plate", "glow" and "pearl". Change the mark here, then run that script.
+
+       Only plain gradients, so a browser, sips and Quick Look all draw the same picture:
+       no filters, masks or conic gradients. The pearl's four colours (sand, mint, lilac,
+       peach) each fade from its centre towards their own side. -->
+  <symbol id="mark" viewBox="0 0 1024 1024">
+    <defs>
+      <clipPath id="corners"><rect width="1024" height="1024" rx="230"/></clipPath>
+      <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#141618"/>
+        <stop offset="1" stop-color="#0b0d0c"/>
+      </linearGradient>
+
+      <!-- the light the pearl throws on the plate: lilac below it, then each side's own colour -->
+      <radialGradient id="glow-cast" gradientUnits="userSpaceOnUse" cx="512" cy="602" r="450">
+        <stop offset=".13" stop-color="#b496ff" stop-opacity=".25"/>
+        <stop offset="1" stop-color="#b496ff" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glow-sand" gradientUnits="userSpaceOnUse" cx="423.5" cy="410.1" r="345">
+        <stop offset=".4" stop-color="#ffd898" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#ffd898" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glow-mint" gradientUnits="userSpaceOnUse" cx="410.1" cy="600.5" r="345">
+        <stop offset=".4" stop-color="#6aded3" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#6aded3" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glow-peach" gradientUnits="userSpaceOnUse" cx="613.9" cy="423.5" r="345">
+        <stop offset=".4" stop-color="#ffad8d" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#ffad8d" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="glow-lilac" gradientUnits="userSpaceOnUse" cx="600.5" cy="613.9" r="345">
+        <stop offset=".4" stop-color="#cfa3ff" stop-opacity=".38"/>
+        <stop offset="1" stop-color="#cfa3ff" stop-opacity="0"/>
+      </radialGradient>
+
+      <!-- the pearl: centre 512 512, radius 300 -->
+      <linearGradient id="sand" gradientUnits="userSpaceOnUse" x1="512" y1="512" x2="335" y2="308.1">
+        <stop offset="0" stop-color="#ffd898" stop-opacity="0"/>
+        <stop offset=".25" stop-color="#ffd898" stop-opacity=".2"/>
+        <stop offset=".75" stop-color="#ffd898" stop-opacity=".8"/>
+        <stop offset="1" stop-color="#ffd898"/>
+      </linearGradient>
+      <linearGradient id="mint" gradientUnits="userSpaceOnUse" x1="512" y1="512" x2="308.1" y2="689">
+        <stop offset="0" stop-color="#6aded3" stop-opacity="0"/>
+        <stop offset=".25" stop-color="#6aded3" stop-opacity=".2"/>
+        <stop offset=".75" stop-color="#6aded3" stop-opacity=".8"/>
+        <stop offset="1" stop-color="#6aded3"/>
+      </linearGradient>
+      <linearGradient id="lilac" gradientUnits="userSpaceOnUse" x1="512" y1="512" x2="689" y2="715.9">
+        <stop offset="0" stop-color="#cfa3ff" stop-opacity="0"/>
+        <stop offset=".25" stop-color="#cfa3ff" stop-opacity=".2"/>
+        <stop offset=".75" stop-color="#cfa3ff" stop-opacity=".8"/>
+        <stop offset="1" stop-color="#cfa3ff"/>
+      </linearGradient>
+      <linearGradient id="peach" gradientUnits="userSpaceOnUse" x1="512" y1="512" x2="715.9" y2="335">
+        <stop offset="0" stop-color="#ffad8d" stop-opacity="0"/>
+        <stop offset=".25" stop-color="#ffad8d" stop-opacity=".2"/>
+        <stop offset=".75" stop-color="#ffad8d" stop-opacity=".8"/>
+        <stop offset="1" stop-color="#ffad8d"/>
+      </linearGradient>
+      <radialGradient id="shade" gradientUnits="userSpaceOnUse" cx="410" cy="386" r="486">
+        <stop offset=".62" stop-color="#4b2f8f" stop-opacity="0"/>
+        <stop offset="1" stop-color="#4b2f8f" stop-opacity=".16"/>
+      </radialGradient>
+      <radialGradient id="shine" gradientUnits="userSpaceOnUse" cx="410" cy="386" r="255">
+        <stop offset="0" stop-color="#fff" stop-opacity=".95"/>
+        <stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <g clip-path="url(#corners)">
+      <rect id="plate" width="1024" height="1024" fill="url(#ink)"/>
+      <g id="glow">
+        <circle cx="512" cy="602" r="450" fill="url(#glow-cast)"/>
+        <circle cx="423.5" cy="410.1" r="345" fill="url(#glow-sand)"/>
+        <circle cx="410.1" cy="600.5" r="345" fill="url(#glow-mint)"/>
+        <circle cx="613.9" cy="423.5" r="345" fill="url(#glow-peach)"/>
+        <circle cx="600.5" cy="613.9" r="345" fill="url(#glow-lilac)"/>
+      </g>
+    </g>
+    <g id="pearl">
+      <circle cx="512" cy="512" r="300" fill="#ecd3da"/>
+      <circle cx="512" cy="512" r="300" fill="url(#sand)"/>
+      <circle cx="512" cy="512" r="300" fill="url(#mint)"/>
+      <circle cx="512" cy="512" r="300" fill="url(#lilac)"/>
+      <circle cx="512" cy="512" r="300" fill="url(#peach)"/>
+      <circle cx="512" cy="512" r="300" fill="url(#shade)"/>
+      <circle cx="512" cy="512" r="300" fill="url(#shine)"/>
+    </g>
   </symbol>
   <use href="#mark"/>
 </svg>

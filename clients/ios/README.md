@@ -13,10 +13,10 @@ building it.
 | --- | --- |
 | `IraPhoneKit/` | a Swift package with everything that needs no screen: pairing (`POST /v1/devices/pair`, kind `ios`), the Keychain rules, the device WebSocket, live voice protocol 1, `/v1/ask/stream` and `/v1/ask`, actions and reports, the voice detector, the audio engine, the iPhone's speech recognition, the tools and their tiers, and the first-run checklist. It builds for iOS 17 and macOS 14 |
 | `IraPhoneKit/Tests/` | 95 tests (Swift Testing): pairing links and the exchange against a URLProtocol stub, both protocols against a fake WebSocket, the voice detector on synthetic audio, sentences in order, the stream, proposals and outcomes, the tool catalog and its tiers, the toolbox's permission gates and deadlines, calls, the Keychain rules, the checklist and the transcript. `LocalServerCheck` runs only against a real Ira (below) |
-| `Ira/` | the app: SwiftUI views, the conversation and call controller, the App Intents ("Ask Ira", "Tell Ira", "Talk to Ira"), `Info.plist`, the icon |
+| `Ira/` | the app: SwiftUI views, the conversation and call controller, the App Intents ("Ask Ira", "Tell Ira", "Talk to Ira"), `Info.plist`, the icon (drawn by `scripts/make_icons.py` at the top of the repository) |
 | `IraUITests/` | the app on a simulator: the checklist, a bad code, and with a local Ira, pairing, asking, and a tool call answered from the simulator's contacts |
 | `project.yml` | the Xcode project, for [XcodeGen](https://github.com/yonaskolb/XcodeGen) |
-| `scripts/` | `test-kit.sh` (the kit's tests on a Mac), `local-ira.sh` (a local Ira for the tests), `ci.sh` (what CI runs), `make-icon.swift` (draws the icon) |
+| `scripts/` | `test-kit.sh` (the kit's tests on a Mac), `local-ira.sh` (a local Ira for the tests), `ci.sh` (what CI runs) |
 
 **Why XcodeGen.** The project is generated from `project.yml`, never
 committed: a change to a setting reviews as one line, nothing merges a
