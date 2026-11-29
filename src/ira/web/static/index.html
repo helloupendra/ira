@@ -12,8 +12,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Ira</title>
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-180.png?v=2">
   <!-- ?v= moves a file past copies Cloudflare kept before the server sent no-cache (31 Oct
        2026); it is raised when a file changes. The service worker keeps each file by its path,
        so offline any ?v= finds it. -->
@@ -35,7 +35,7 @@
 
     <section id="view-setup" class="view gate" hidden>
       <form id="setup-form" class="gate-card stack" autocomplete="on">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><use href="/icon.svg#mark"></use></svg>
+        <img class="mark" src="/icon.svg?v=2" alt="">
         <h1>Set up <span class="brand-name">Ira</span></h1>
         <p class="muted">No account exists yet. Create the owner's account with the one-time setup code that <code>ira serve</code> printed where the server runs.</p>
         <label>Setup code <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required></label>
@@ -48,7 +48,7 @@
 
     <section id="view-login" class="view gate" hidden>
       <form id="login-form" class="gate-card stack" autocomplete="on">
-        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><use href="/icon.svg#mark"></use></svg>
+        <img class="mark" src="/icon.svg?v=2" alt="">
         <h1>Hey <span class="brand-name">Ira</span></h1>
         <p id="login-note" class="note" hidden></p>
         <label>Email <input name="email" type="email" autocomplete="username" inputmode="email" required></label>
