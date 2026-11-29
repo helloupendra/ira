@@ -96,6 +96,19 @@ struct ModeLookTests {
         #expect(rows.map(\.note) == ["waiting", "urgent", "0.4 s"])
     }
 
+    @Test func anOldLogLineShowsItsDayAndTheHeadingSaysRecent() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+        let now = Date(timeIntervalSince1970: 1_795_928_400)  // Sun 29 Nov 2026, 12:30 IST
+        let today = KaamLook.LogRow(id: "a", at: now.addingTimeInterval(-600), text: "x", note: "")
+        let old = KaamLook.LogRow(id: "b", at: Date(timeIntervalSince1970: 1_794_157_246), text: "y", note: "")  // 8 Nov
+        KaamLook.shortDay.timeZone = calendar.timeZone
+        defer { KaamLook.shortDay.timeZone = .current }
+        #expect(KaamLook.stamp(old.at, now: now, calendar: calendar) == "8 nov")
+        #expect(KaamLook.logTitle([today], now: now, calendar: calendar) == "today")
+        #expect(KaamLook.logTitle([today, old], now: now, calendar: calendar) == "recent")
+    }
+
     @Test func aTaskAsTheLooksSayIt() {
         let task = TaskRow(id: "t1", title: "Orders table", agent: "default", repo: "shop", status: "running", done: 3, total: 5, started: Date())
         #expect(task.count == "3/5" && task.agentName == "claude code" && task.live)
