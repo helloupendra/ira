@@ -142,8 +142,9 @@ jobs:
           if-no-files-found: error
 
   windows-app:
-    # Ira for Windows: the library's tests and the tray app's build. The Live tests need a
-    # running Ira (IRA_LIVE_TESTS=1), so they are left out here.
+    # Ira for Windows: the library's tests, the tray app's build, and a self-contained x64
+    # copy (no .NET to install) kept as this run's artifact. Nothing is signed here. The Live
+    # tests need a running Ira (IRA_LIVE_TESTS=1), so they are left out here.
     runs-on: windows-latest
     defaults:
       run:
@@ -171,6 +172,21 @@ jobs:
             grep -E "error [A-Z]+[0-9]+" build.log | sort -u | head -10 | sed 's/^/::error::/'
             exit 1
           }
+      - name: A copy to unzip and run (docs/clients/windows.md, Install)
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet publish Ira.Windows/Ira.Windows.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained \
+            -o dist/Ira-windows-x64 2>&1 | tee publish.log || {
+            grep -E "error [A-Z]+[0-9]+" publish.log | sort -u | head -10 | sed 's/^/::error::/'
+            exit 1
+          }
+          test -f dist/Ira-windows-x64/Ira.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ira-windows-x64
+          path: clients/windows/dist/Ira-windows-x64/
+          if-no-files-found: error
 
   ios-app:
     # Ira for iPhone: the kit's tests and the app's UI tests on an iOS simulator,

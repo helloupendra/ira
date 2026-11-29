@@ -30,6 +30,19 @@ switch it on.
   back. The menu-bar icon is a shortcut only (Open Ira, Quit Ira), and the
   floating panel is gone.
 
+- **Ira for Windows keeps working while the PC is locked.** It starts at
+  sign-in unless switched off, and only Quit stops it. Locking pauses
+  nothing: the connection stays up and files and apps keep working, while
+  screen, browser, clipboard and control answer that the PC is locked
+  instead of reading the lock screen. **Keep this PC awake for Ira** (while
+  connected and plugged in by default; always; or only while it works)
+  holds off Windows' own sleep, never the display. A connection that has
+  heard nothing for 90 seconds is made again; waking, a network change and
+  unlocking reconnect at once; a slow welcome or an odd frame no longer
+  stops it for good. It shows and switches the person's mode, follows it
+  from the other devices, and offers the 09:10 suggestion as a
+  notification. Each CI run keeps a self-contained copy, `ira-windows-x64`.
+
 - **The cost log counts every attempt.** One row per attempt at a model,
   however it ends (answered, failed, timed out or cut off), grouped by
   request; a cost that is not known is "unknown", never $0.00; and input

@@ -201,9 +201,12 @@ Any program that speaks the protocol can be a device. In outline:
 3. Answer each `call` with a `result` carrying the same `id`, within 25
    seconds. Validate the arguments yourself: the model wrote them.
 4. Send `ping` every 30 seconds, answer the server's pings, and reconnect
-   with a growing delay when the connection drops.
+   with a growing delay when the connection drops. Drop a connection that
+   has heard nothing for 90 seconds yourself: after a sleep or a network
+   change a dead one can look open for a long time. When the device wakes or
+   its network comes back, try at once instead of waiting out the delay.
 5. Keep events to one per 30 seconds; queue the rest.
 
 Ira for Mac in `clients/macos/` (Swift), the Android app in
-`clients/android/` (Kotlin) and Ira for iPhone in `clients/ios/` (Swift)
-are complete examples.
+`clients/android/` (Kotlin), Ira for iPhone in `clients/ios/` (Swift) and
+Ira for Windows in `clients/windows/` (C#) are complete examples.

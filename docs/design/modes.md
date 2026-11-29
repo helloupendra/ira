@@ -36,7 +36,8 @@ Highest priority first:
 
 - **Ira always opens in Sukoon.** Opening a client starts it calm, whatever mode it was
   closed in; it tells the server so (`PUT /v1/me/mode` with `sukoon`). Market and Kaam last
-  until the person changes them or closes the client.
+  until the person changes them or closes the client. Ira for Windows, which Windows starts
+  at sign-in rather than the person, follows the mode instead (see Clients).
 - The person's own choice sticks: context never overrides it.
 - Urgent alerts (a stop hit, a server down) reach the person in every mode.
 - Approvals for money, trades, pushes and deploys appear in every mode and are never
@@ -69,6 +70,12 @@ Highest priority first:
   The switcher at the foot of every screen; the context suggestion as a card.
 - **Market** reads prices from OpenFNO's read-only widget feed (`/api/widget/quotes`)
   with its own device key.
+- **Windows** (text only, no looks): the mode's name in the panel's header, a Mode menu
+  that switches it (`PUT /v1/me/mode`), the `mode` frame and an answer's `done` followed at
+  once, `GET /v1/me/mode` after each connection, and the suggestion as a notification with
+  Haan, Abhi nahi and Roz khud karo. It starts by itself at sign-in and stays on, so it
+  follows the person's mode and never resets it to Sukoon when it starts: the rule that a
+  client opens in Sukoon is for the apps the person opens.
 
 ## Order of work
 
