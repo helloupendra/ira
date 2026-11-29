@@ -304,6 +304,8 @@ code { font-family: var(--mono); font-size: 0.9em; background: var(--bg-sunken);
 
 .turn { max-width: 100%; }
 .turn-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.turn-text strong { font-weight: 600; }
+.turn-text code { font: 0.92em var(--mono); background: var(--bg-sunken); padding: 0 0.3em; border-radius: var(--radius-s); }
 
 .turn.user { align-self: flex-end; max-width: 85%; }
 .turn.user .turn-text {

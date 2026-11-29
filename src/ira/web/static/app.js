@@ -861,10 +861,17 @@ function scrollDown() {
   scroll.scrollTop = scroll.scrollHeight;
 }
 
+// An answer's **bold** and `code` drawn as such (markup.js), as nodes, never as HTML.
+function answerText(el, text) {
+  if (typeof IraMarkup !== "undefined") IraMarkup.write(el, text);
+  else el.textContent = text;
+}
+
 function addTurn(kind, text = "") {
   const template = $(`#turn-${kind}`) || $("#turn-note");
   const li = template.content.firstElementChild.cloneNode(true);
-  $(".turn-text", li).textContent = text; // never innerHTML: answers are untrusted text
+  if (kind === "ira") answerText($(".turn-text", li), text);
+  else $(".turn-text", li).textContent = text; // never innerHTML: answers are untrusted text
   $("#messages").append(li);
   $("#hero").hidden = true;
   scrollDown();
@@ -1005,12 +1012,12 @@ async function send(text, { voice = false, retry = false } = {}) {
           stopWorking();
         }
         full += event.text;
-        textEl.textContent = full;
+        answerText(textEl, full);
         scrollDown();
       } else if (event.type === "error") throw new ModelFailure(event.message);
       else if (event.type === "done") {
         if (event.text) full = event.text;
-        textEl.textContent = full;
+        answerText(textEl, full);
         how.model = event.model || null;
         how.messageId = event.message_id || null;
         switchedTo = event.mode || null;
