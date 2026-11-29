@@ -222,11 +222,14 @@ fun answerText(text: String, down: Color, up: Color?): AnnotatedString =
         }
     }
 
-/** What Ira is doing now, in a word: for the state labels. */
-fun voiceState(ui: CallUi): String? =
+/**
+ * What Ira is doing now, in a word, for the state labels. [thinking]: say so while she works
+ * (Kaam's VOICE pane); Sukoon and Market show the work in their running line instead.
+ */
+fun voiceState(ui: CallUi, thinking: Boolean = false): String? =
     when {
         ui.status == CallStatus.Speaking -> "Speaking"
-        ui.status == CallStatus.Thinking || ui.step != null -> "Thinking"
+        ui.status == CallStatus.Thinking || ui.step != null -> if (thinking) "Thinking" else null
         ui.listening && ui.status == CallStatus.Hearing -> "Hearing you"
         ui.listening && (ui.status == CallStatus.Connecting || ui.status == CallStatus.Reconnecting) -> "Connecting"
         ui.listening -> "Listening"

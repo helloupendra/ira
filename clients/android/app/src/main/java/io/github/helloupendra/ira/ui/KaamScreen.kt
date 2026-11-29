@@ -207,7 +207,7 @@ private fun Keys(content: @Composable () -> Unit) {
 @Composable
 private fun Voice(view: TalkView, stage: ModeStage, handlers: TalkHandlers, modifier: Modifier) {
     val ui = view.ui
-    val state = voiceState(ui)?.uppercase(Locale.ROOT) ?: "READY"
+    val state = voiceState(ui, thinking = true)?.uppercase(Locale.ROOT) ?: "READY"
     val latest = view.latest?.answer.orEmpty()
     val said =
         when {
