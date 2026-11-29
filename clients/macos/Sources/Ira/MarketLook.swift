@@ -94,24 +94,35 @@ struct MarketLook: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("CONVERSATION").font(MarketLook.label()).tracking(1.3).foregroundStyle(Palette.dim)
                 .modeBlock(stage, .market, 0)
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 12) {
-                    exchange
-                    if let feed = deck.market.feed {
-                        prices(feed)
-                    } else if deck.market == .down {
-                        glass {
-                            Text("OPENFNO · MARKET · FEED DOWN").font(MarketLook.label(8.5)).tracking(1.1).foregroundStyle(Palette.dim)
-                            Text("—").foregroundStyle(Palette.dim)
-                        }
-                    }
-                }
-                .padding(.top, 10)
+            // The words scroll; the prices stay in view under them, numbers first.
+            ViewThatFits(in: .vertical) {
+                exchangeBlock
+                Scrolling { exchangeBlock }
             }
             .modeBlock(stage, .market, 1)
-            ask.padding(.top, 10).modeBlock(stage, .market, 2)
+            Group {
+                if let feed = deck.market.feed {
+                    prices(feed)
+                } else if deck.market == .down {
+                    glass {
+                        Text("OPENFNO · MARKET · FEED DOWN").font(MarketLook.label(8.5)).tracking(1.1).foregroundStyle(Palette.dim)
+                        Text("—").foregroundStyle(Palette.dim)
+                    }
+                }
+            }
+            .padding(.top, 12)
+            .modeBlock(stage, .market, 2)
+            Spacer(minLength: 10)
+            ask.modeBlock(stage, .market, 2)
         }
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    private var exchangeBlock: some View {
+        VStack(alignment: .leading, spacing: 12) { exchange }
+            .padding(.top, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var exchange: some View {
@@ -308,7 +319,7 @@ struct MarketLook: View {
         VStack(alignment: .leading, spacing: 11) {
             Text("TASKS").font(MarketLook.label()).tracking(1.3).foregroundStyle(Palette.dim)
                 .modeBlock(stage, .market, 0)
-            ScrollView(showsIndicators: false) {
+            Scrolling {
                 VStack(alignment: .leading, spacing: 11) {
                     if let urgent = deck.urgent { urgentCard(urgent).modeBlock(stage, .market, 1) }
                     if let offer = deck.suggestion { suggestionCard(offer).modeBlock(stage, .market, 1) }

@@ -30,7 +30,7 @@ struct ModeWindowView: View {
                     .zIndex(stage.change?.to == .market ? 1 : 0)
             }
         }
-        .frame(minWidth: 900, minHeight: 540)
+        .frame(minWidth: 1020, minHeight: 560)
         .ignoresSafeArea()
     }
 }
@@ -128,7 +128,7 @@ final class ModeWindowController: NSObject, NSWindowDelegate {
         window.backgroundColor = .clear
         window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 900, height: 540)
+        window.minSize = NSSize(width: 1020, height: 560)
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenPrimary]
         window.isMovableByWindowBackground = false
         let host = NSHostingView(rootView: content)
