@@ -71,7 +71,10 @@ class ModeKeeper(private val server: () -> String?, private val token: () -> Str
 
     /** The server switched the mode (a push, or the answer that switched it). */
     fun told(mode: IraMode) {
-        sync.told(mode)?.let(::show)
+        sync.told(mode)?.let {
+            IraLog.info("mode: ${it.wire} switched by the server")
+            show(it)
+        }
     }
 
     /** A live call's turn ended: its switch when the server says so, else the server is asked. */
@@ -143,6 +146,8 @@ class ModeKeeper(private val server: () -> String?, private val token: () -> Str
                     null
                 }
             main.post {
+                // The log says which mode and what the server answered: nothing anyone said.
+                IraLog.info("mode: ${mode.wire} sent (${reply?.status ?: "offline"})")
                 val again = sync.sent()
                 when (reply?.status) {
                     in 200..299 -> Modes.parse(reply!!.body)?.let { daily.value = it.marketDaily }
@@ -168,7 +173,10 @@ class ModeKeeper(private val server: () -> String?, private val token: () -> Str
             main.post {
                 view ?: return@post
                 daily.value = view.marketDaily
-                sync.read(view.mode, ticket)?.let(::show)
+                sync.read(view.mode, ticket)?.let {
+                    IraLog.info("mode: ${it.wire} on the server, followed")
+                    show(it)
+                }
             }
         }
     }
@@ -203,7 +211,10 @@ class ModeKeeper(private val server: () -> String?, private val token: () -> Str
             } catch (_: IOException) {
                 MarketRead.Down(lastFeed())
             }
-        main.post { if (shown.value == IraMode.MARKET) prices.value = read }
+        main.post {
+            if (shown.value == IraMode.MARKET) prices.value = read
+            if (read !is MarketRead.Feed) IraLog.info("market: ${if (read is MarketRead.NotSetUp) "no feed on the server" else "the feed did not answer"}")
+        }
         return Market.pollMillis((read as? MarketRead.Feed)?.feed)
     }
 
