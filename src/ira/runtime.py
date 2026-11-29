@@ -235,6 +235,7 @@ class Runtime:
             return tools
         if self.assistant.user_settings.get(user_id).web_search:
             tools += self.search.tools()
+        tools += self.mode_tools(user_id)
         if self.learning is not None and self.learner is not None:
             tools += reminder_tools(self.learning, user_id, self.learner.zone(user_id))
             tools += people_tools(self.learning.data, user_id)
@@ -328,6 +329,43 @@ class Runtime:
             await self.drop_notifier(user_id, item)
         except Exception:
             log.exception("forwarding a Drop item failed")
+
+    def mode_tools(self, user_id: int) -> list[Any]:
+        """Ira's own mode switch, for a request the quick check before the model does not
+        take: one inside a longer sentence ("theek hai, market mode mein aa jao")."""
+        from ira.modes import Mode, confirmation
+        from ira.tools.personal import PersonalTool
+        from ira.tools.registry import ToolError
+
+        async def switch(arguments: dict[str, Any]) -> Any:
+            try:
+                mode = Mode(str(arguments.get("mode") or "").strip().lower())
+            except ValueError:
+                raise ToolError("mode is sukoon, kaam or market") from None
+            state = self.assistant.modes.set(user_id, mode, "voice")
+            await self.mode_changed(user_id, state)  # every device, the one asking too
+            return {"mode": mode.value, "switched": True, "say": confirmation(mode)}
+
+        return [
+            PersonalTool(
+                name="mode_switch",
+                description="Switch Ira's mode, on all the person's devices at once: sukoon "
+                "(calm, normal, quiet), kaam (work, office) or market (trading, aggressive). "
+                "Call it whenever they ask to change the mode or mood, in any language. Never "
+                "say the mode changed without calling it.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "mode": {"type": "string", "enum": [m.value for m in Mode]},
+                    },
+                    "required": ["mode"],
+                },
+                tier=0,
+                source="ira",
+                label="Ira",
+                run=switch,
+            )
+        ]
 
     def drop_tools(self, user_id: int) -> list[Any]:
         """Ira's own Drop tools for one person: what is in it, and putting text in it."""

@@ -35,78 +35,55 @@ DEFAULT_MODE = Mode.SUKOON
 SOURCES = ("voice", "hand", "context", "default")
 PERSONAL_SOURCES = ("voice", "hand")
 
-# What a person says to switch, after the wake word. Matched against the whole
-# message once the name, politeness and "mode on" words are taken off, so a
-# sentence that merely contains "bas" or "market" never switches anything.
+# What a person says to switch. Read word by word: every word must be a mode's name, a
+# word that asks for a switch, or one of the small words people wrap a request in ("mein",
+# "ho jao", "karte hain", "please"). Any other word ("kya", "kaisa", "ka") makes it a
+# sentence about something else, and the model hears it instead, with mode_switch to call.
 #
-# A bare "market" or "kaam" is left out on purpose: "Ira, market?" is a question about the
-# market, not a request to switch. So is "bas", which mostly means "stop talking".
-PHRASES: dict[Mode, tuple[str, ...]] = {
+# The names people use: Market is also "trading" and "aggressive"; Kaam is "work"; Sukoon
+# is "calm" and "normal". A name that means something else as well ("market", "kaam",
+# "work", "kam") switches only with a word that asks for it: "Ira, market?" is a question
+# about the market, "Ira, market mode" a switch. "bas" is never a mode: it means stop talking.
+# fmt: off
+ALIASES: dict[Mode, tuple[str, ...]] = {
     Mode.MARKET: (
-        "market mode",
-        "trading mode",
-        "trade mode",
-        "market shuru",
-        "market chalu",
-        "trading shuru",
-        "मार्केट मोड",
-        "ट्रेडिंग मोड",
-        "मार्केट शुरू",
+        "market", "trading", "trade", "aggressive", "agressive", "aggresive", "halo",
+        "मार्केट", "मार्किट", "ट्रेडिंग", "ट्रेड", "एग्रेसिव", "अग्रेसिव", "ऐग्रेसिव",
     ),
     Mode.KAAM: (
-        "kaam mode",
-        "kaam shuru",
-        "kaam chalu",
-        "work mode",
-        "start work",
-        "lets start work",
-        "let us start work",
-        "office mode",
-        "काम मोड",
-        "काम शुरू",
-        "चलो काम शुरू",
+        "kaam", "kam", "work", "office", "console",
+        "काम", "वर्क", "ऑफिस", "ऑफ़िस", "आफिस",
     ),
     Mode.SUKOON: (
-        "sukoon",
-        "sukoon mode",
-        "normal mode",
-        "calm mode",
-        "सुकून",
-        "सुकून मोड",
-        "नॉर्मल मोड",
+        "sukoon", "sukun", "calm", "normal", "shant", "shaant", "whisper", "relax",
+        "सुकून", "सुकुन", "शांत", "नॉर्मल", "नार्मल", "कॉम", "काल्म",
     ),
 }
-
-# Words that may surround a switch phrase without changing what it asks for.
-_FILLER = (
-    "hey",
-    "ok",
-    "okay",
-    "please",
-    "pls",
-    "now",
-    "on",
-    "karo",
-    "kar",
-    "do",
-    "kardo",
-    "kar do",
-    "chalu karo",
-    "switch to",
-    "switch",
-    "go to",
-    "abhi",
-    "zara",
-    "yaar",
-    "bhai",
-    "turn on",
-    "करो",
-    "कर दो",
-    "चालू करो",
-    "अभी",
-    "ज़रा",
-    "यार",
-)
+# Names that can only mean a mode, so they switch on their own ("Ira, calm").
+ON_THEIR_OWN = frozenset({
+    "sukoon", "sukun", "calm", "normal", "shant", "shaant", "whisper", "aggressive",
+    "agressive", "aggresive", "halo",
+    "सुकून", "सुकुन", "शांत", "नॉर्मल", "नार्मल", "एग्रेसिव", "अग्रेसिव", "ऐग्रेसिव",
+})
+# Words that ask for a switch.
+CUES = frozenset({
+    "mode", "mood", "shuru", "chalu", "start", "on", "switch", "activate", "enable",
+    "badlo", "lagao",
+    "मोड", "मूड", "शुरू", "चालू", "ऑन", "ओन", "स्टार्ट", "स्विच", "बदलो", "लगाओ",
+})
+# The small words around a request.
+_FILLER = frozenset("""
+    hey ok okay please pls plz now abhi ab zara jara yaar bhai ji the a an in into to me
+    mein main mai pe par se ho ja jao jaao chalo chalein chale chaliye karo kar kardo karde
+    karna karte karein karenge kariye kijiye do de dena hai hain he hi tum tu aap
+    mere mera meri liye lets let us go get back wapas waapas turn set put i want need
+    chahiye mujhe aa aaja aajao wala wale waala waali phir fir ek baar again
+    हे ओके प्लीज़ प्लीज अब अभी ज़रा जरा यार भाई जी में मे मैं पे पर से हो जा जाओ चलो
+    चलें चलिए करो कर करदो करते करें करेंगे करिए कीजिए दो दे देना है हैं तुम तू आप
+    मेरे मेरा मेरी लिए वापस मुझे चाहिए आ आजा आजाओ वाला वाले फिर एक बार इन द
+""".split())  # noqa: SIM905
+# fmt: on
+_ALIAS_OF = {word: mode for mode, words in ALIASES.items() for word in words}
 
 _PUNCTUATION = re.compile(r"[^\w\sऀ-ॿ]")
 
@@ -114,38 +91,34 @@ _PUNCTUATION = re.compile(r"[^\w\sऀ-ॿ]")
 def _normalise(text: str) -> str:
     text = unicodedata.normalize("NFC", text).lower().replace("’", "'")
     text = text.replace("let's", "lets")
-    text = _PUNCTUATION.sub(" ", text)
+    text = _PUNCTUATION.sub(" ", text.replace("।", " ").replace("॥", " "))  # Hindi stops
     return " ".join(text.split())
-
-
-def _strip(text: str, words: tuple[str, ...]) -> str:
-    """Takes the given words off both ends, longest first, until none is left there."""
-    ordered = sorted((_normalise(w) for w in words), key=len, reverse=True)
-    changed = True
-    while changed and text:
-        changed = False
-        for word in ordered:
-            if text == word:
-                continue
-            if text.startswith(word + " "):
-                text, changed = text[len(word) + 1 :], True
-            elif text.endswith(" " + word):
-                text, changed = text[: -len(word) - 1], True
-    return text
 
 
 def switch_request(
     text: str, names: tuple[str, ...] = ("ira", "hey ira", "इरा", "हे इरा")
 ) -> Mode | None:
-    """The mode this message asks for, or None when it asks for something else."""
-    words = _normalise(text)
-    if not words or len(words) > 60:
+    """The mode this message asks for, or None when it is about something else."""
+    words = _normalise(text).split()
+    if not words or len(words) > 14:
         return None
-    words = _strip(words, names + _FILLER)
-    for mode, phrases in PHRASES.items():
-        if words in {_normalise(p) for p in phrases}:
-            return mode
-    return None
+    named = {word for name in names for word in _normalise(name).split()}
+    found: set[Mode] = set()
+    cue = alone = False
+    for word in words:
+        if word in named or word in _FILLER:
+            continue
+        if word in CUES:
+            cue = True
+            continue
+        mode = _ALIAS_OF.get(word)
+        if mode is None:
+            return None  # a word that is not about switching: a sentence about something else
+        found.add(mode)
+        alone = alone or word in ON_THEIR_OWN
+    if len(found) != 1 or not (cue or alone):
+        return None
+    return found.pop()
 
 
 # Each mode's lines for the system prompt, after the language rule. Sukoon is Ira's
@@ -164,6 +137,15 @@ PROMPT_LINES: dict[Mode, str] = {
     ),
     Mode.SUKOON: "",
 }
+
+
+def mode_rule(mode: Mode) -> str:
+    """The line every prompt carries: the modes, the one on now, and how to change it."""
+    return (
+        "Ira has three modes: Sukoon (calm, normal), Kaam (work) and Market (trading, "
+        f"aggressive). {mode.label} is on now. When the person asks for another, call "
+        "mode_switch; never say the mode changed without calling it."
+    )
 
 
 def prompt_lines(mode: Mode) -> str:

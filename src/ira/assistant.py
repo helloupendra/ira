@@ -39,7 +39,14 @@ from ira.language import detect, in_dutch, written_in_latin
 from ira.models.base import ChatResponse, Message, StreamDone, TextDelta, ToolCall
 from ira.models.gateway import Gateway, GatewayError
 from ira.models.leaked import MarkupGate, before_markup, recover
-from ira.modes import ModeKeeper, ModeState, confirmation, prompt_lines, switch_request
+from ira.modes import (
+    ModeKeeper,
+    ModeState,
+    confirmation,
+    mode_rule,
+    prompt_lines,
+    switch_request,
+)
 from ira.promises import (
     PromiseGate,
     asks_about_mail,
@@ -502,7 +509,9 @@ class Assistant:
             now=f"{now:%H:%M} ({now:%I:%M %p}), {zone}",
             languages=language_rule(prefs),
         )
-        mode_lines = prompt_lines(self.modes.get(user_id).mode)
+        mode = self.modes.get(user_id).mode
+        prompt += f"- {mode_rule(mode)}\n"
+        mode_lines = prompt_lines(mode)
         if mode_lines:
             prompt += f"{mode_lines}\n"
         if spoken:
@@ -703,9 +712,14 @@ class Assistant:
                     async for event in answer:
                         yield event
                 return
+            before = self.modes.get(user_id).mode if user_id is not None else None
             turn = self._turn(text, conversation_id, channel, actor, stream, user_id)
             async with contextlib.aclosing(turn):
                 async for event in turn:
+                    if event.get("type") == "done" and before is not None:
+                        now = self.modes.get(user_id).mode
+                        if now is not before:  # mode_switch ran: the client switches at once
+                            event = {**event, "mode": now.value}
                     yield event
 
     async def _answer_proposal(

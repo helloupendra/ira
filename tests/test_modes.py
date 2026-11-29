@@ -31,6 +31,18 @@ from ira.modes import (
         ("Ira, sukoon", Mode.SUKOON),
         ("Ira normal mode kar do", Mode.SUKOON),
         ("सुकून", Mode.SUKOON),
+        # What the owner said on 29 Nov 2026, as speech-to-text wrote it.
+        ("In aggressive mode.", Mode.MARKET),
+        ("इरा चलो काम शुरू करते हैं।", Mode.KAAM),
+        ("तुम मेरे लिए मार्केट मोड में ओन हो जाओ", Mode.MARKET),
+        # The names he uses: calm, work, aggressive.
+        ("Ira, calm mode", Mode.SUKOON),
+        ("calm", Mode.SUKOON),
+        ("Ira, work mode on karo", Mode.KAAM),
+        ("aggressive mode chalu karo", Mode.MARKET),
+        ("normal mood mein jao", Mode.SUKOON),
+        ("इरा, शांत", Mode.SUKOON),
+        ("इरा, मार्केट मोड।", Mode.MARKET),
     ],
 )
 def test_a_switch_phrase_names_its_mode(text, mode):
@@ -46,6 +58,12 @@ def test_a_switch_phrase_names_its_mode(text, mode):
         "Ira, kaam ka kya hua?",
         "market mode kya hota hai aur kaise kaam karta hai",
         "",
+        # A switch inside a longer sentence goes to the model, which has mode_switch.
+        "ठीक है मैं देखता हूँ इसको तुम मेरे लिए एक काम करो तुम मेरे लिए मार्केट मोड में ओन हो जाओ।",
+        "volume kam karo",  # "kam" is less here
+        "kaam karna hai",
+        "kya tum market mode mein ho",
+        "market aur kaam mode",  # two modes: not a switch
     ],
 )
 def test_ordinary_messages_never_switch(text):

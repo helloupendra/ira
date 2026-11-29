@@ -81,6 +81,9 @@ public struct TaskSettings: Equatable, Sendable {
     /// The agents by name; empty means `command` alone, as the agent "default".
     public var agents: [String: Agent] = [:]
     public var defaultAgent = "default"
+    /// Where coding agents keep their sessions (`"transcripts"`). A task's agent may write
+    /// its own session's folder there, so its session is kept like any other.
+    public var transcripts: [URL] = []
 
     /// The agent `name` (the default one when nil).
     public func agent(_ name: String? = nil) -> Agent? {
@@ -139,7 +142,9 @@ public struct TaskSettings: Equatable, Sendable {
             sandbox: raw["sandbox"]?.boolValue ?? true,
             openVSCode: vscode?["open"]?.boolValue ?? true,
             promptURI: vscode?["promptURI"]?.stringValue,
-            agents: agents, defaultAgent: chosen)
+            agents: agents, defaultAgent: chosen,
+            transcripts: (raw["transcripts"]?.arrayValue ?? []).compactMap(\.stringValue).filter { !$0.isEmpty }
+                .map { expand($0, home: home) })
     }
 
     public static func load(from url: URL = defaultPath) -> TaskSettings? {
@@ -783,7 +788,8 @@ public final class CodeTasks: @unchecked Sendable {
     /// argv inside macOS's sandbox, when it is on and this Mac has it.
     func sandboxed(_ argv: [String], task: Job, settings: TaskSettings) -> [String] {
         guard settings.sandbox, FileManager.default.isExecutableFile(atPath: CodeTasks.sandboxExec) else { return argv }
-        let extra = settings.writable.indices
+        let writable = settings.writable + CodeTasks.ownTranscripts(worktree: task.worktree, roots: settings.transcripts)
+        let extra = writable.indices
             .map { "  (subpath (param \"W\($0)\")) (literal (param \"W\($0)\"))" }.joined(separator: "\n")
         let gitDir = task.repo.path.appendingPathComponent(".git")
         let taskGitDir = task.gitDir ?? gitDir.appendingPathComponent("worktrees/\(task.worktree.lastPathComponent)")
@@ -793,10 +799,24 @@ public final class CodeTasks: @unchecked Sendable {
             "-D", "GITDIR=\(CodeTasks.realPath(gitDir))",
             "-D", "TASKGITDIR=\(CodeTasks.realPath(taskGitDir))",
         ]
-        for (index, path) in settings.writable.enumerated() {
+        for (index, path) in writable.enumerated() {
             params += ["-D", "W\(index)=\(CodeTasks.realPath(path))"]
         }
         return [CodeTasks.sandboxExec, "-p", CodeTasks.profile.replacingOccurrences(of: "{extra}", with: extra)] + params + argv
+    }
+
+    /// The one folder under each transcript root where a coding agent keeps this task's
+    /// session: the worktree's path with every character but a letter or a digit made "-",
+    /// as Claude Code names its project folders. Made when missing, so the sandbox can let
+    /// the agent write there and nowhere else in the root; `ai_sessions` and session viewers
+    /// such as Pitcrew then find the task's session with the others.
+    static func ownTranscripts(worktree: URL, roots: [URL]) -> [URL] {
+        let name = String(realPath(worktree).map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+        return roots.map { root in
+            let folder = root.appendingPathComponent(name, isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder
+        }
     }
 
     /// A path as the sandbox sees it. Foundation's own resolving drops "/private" from

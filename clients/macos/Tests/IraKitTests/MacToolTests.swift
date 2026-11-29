@@ -451,6 +451,36 @@ struct CodeTaskTests {
         #expect(FileManager.default.fileExists(atPath: inside.path))
     }
 
+    /// The agent may keep its own session where agents keep them, and nothing else there.
+    @Test func theSandboxLetsTheAgentKeepItsOwnSession() async throws {
+        guard FileManager.default.isExecutableFile(atPath: CodeTasks.sandboxExec) else { return }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let root = try temporaryFolder()
+        let sessions = home.appendingPathComponent("ira-sandbox-sessions-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: sessions) }
+        let repo = TaskSettings.Repo(name: "shop", path: root.appendingPathComponent("shop"), test: nil, protected: false)
+        let worktree = root.appendingPathComponent("tasks/shop-t1")
+        try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: repo.path.appendingPathComponent(".git"), withIntermediateDirectories: true)
+        let job = CodeTasks.Job(id: "t1", repo: repo, instruction: "x", branch: "ira/task-t1", worktree: worktree, base: "HEAD", started: Date())
+        var settings = TaskSettings(command: ["agent"], repos: ["shop": repo], worktrees: root.appendingPathComponent("tasks"),
+                                    writable: [], minutes: 1, sandbox: true, openVSCode: false, promptURI: nil)
+        settings.transcripts = [sessions]
+        let tasks = CodeTasks(settings: { settings })
+        let argv = tasks.sandboxed(["/usr/bin/true"], task: job, settings: settings)
+        let own = CodeTasks.ownTranscripts(worktree: worktree, roots: [sessions])[0]
+        #expect(own.lastPathComponent.hasPrefix("-") && !own.lastPathComponent.contains("/"))
+        #expect(!own.lastPathComponent.contains(".") && own.lastPathComponent.hasSuffix("-tasks-shop-t1"))
+        #expect(argv.contains("W0=\(CodeTasks.realPath(own))"))
+        let kept = own.appendingPathComponent("session.jsonl")
+        let allowed = try await Command.run(tasks.sandboxed(["/usr/bin/touch", kept.path], task: job, settings: settings))
+        #expect(allowed.status == 0, "\(allowed.stderr)")
+        let other = sessions.appendingPathComponent("another-project.jsonl")
+        let blocked = try await Command.run(tasks.sandboxed(["/usr/bin/touch", other.path], task: job, settings: settings))
+        #expect(blocked.status != 0)
+        #expect(!FileManager.default.fileExists(atPath: other.path))
+    }
+
     func git(_ folder: URL, _ args: String...) async throws {
         let result = try await Command.run(["/usr/bin/git", "-C", folder.path] + args, timeout: 30)
         #expect(result.status == 0, "git \(args): \(result.stderr)")

@@ -205,3 +205,41 @@ async def test_a_feed_that_does_not_answer_names_no_key():
     with pytest.raises(MarketError) as raised:
         await feed(handler).get()
     assert "k" * 32 not in str(raised.value) and "ConnectError" in str(raised.value)
+
+
+def test_a_switch_inside_a_sentence_goes_through_mode_switch(registry):
+    from ira.models.base import ChatResponse, ToolCall
+    from ira.models.fake import ScriptedProvider
+
+    provider = ScriptedProvider(
+        [
+            ChatResponse(text="", tool_calls=[ToolCall("c1", "mode_switch", '{"mode": "market"}')]),
+            "Market mode on. NIFTY 25,607.",
+        ]
+    )
+    runtime = make_runtime(registry=registry, provider=provider)
+    owner = runtime.accounts.create_first_owner("owner@example.com", PASSWORD)
+    pixel, pixel_id = paired(runtime, owner.id, "android", "Pixel")
+    sent: list[tuple[dict, int | None]] = []
+
+    async def send_to_person(user_id, frame, *, except_device=None):
+        sent.append((frame, except_device))
+        return 1
+
+    runtime.hub.send_to_person = send_to_person
+    text = "Theek hai, main dekhta hoon. Ek kaam karo, mere liye market mode mein aa jao."
+    with TestClient(create_app(runtime, start_channels=False)) as client:
+        asked = client.post(
+            "/v1/ask", json={"text": text, "conversation_id": "t"}, headers=pixel
+        ).json()
+        assert asked["mode"] == "market" and asked["tools_used"] == ["mode_switch"]
+        assert client.get("/v1/me/mode", headers=pixel).json()["mode"] == "market"
+        # Every device hears it, the one that asked too: the model may answer in words only.
+        assert sent[-1][0]["mode"] == "market" and sent[-1][1] is None
+        prompt = provider.calls[0]["messages"][0].text
+        assert "Sukoon is on now" in prompt and "mode_switch" in prompt
+
+        plain = client.post(
+            "/v1/ask", json={"text": "aaj kya din hai", "conversation_id": "t2"}, headers=pixel
+        ).json()
+        assert plain["mode"] is None
