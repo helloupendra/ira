@@ -118,7 +118,10 @@ internal sealed class ScreenTools(Func<IntPtr> targetWindow)
     public DeviceTool Tool() => new("screen_read",
         "Read the text of the window the person is in on this PC, in any app, only when they ask what is on their screen. "
         + "Returns the app's program, its name, the window's title and the text, read on the PC; no picture is sent.",
-        "screen", 0, Schema.Object(), (args, ct) => ReadAsync(args, ct));
+        "screen", 0, Schema.Object(), (args, ct) => ReadAsync(args, ct))
+    {
+        NeedsDesktop = true,
+    };
 
     private async Task<JsonNode> ReadAsync(JsonObject raw, CancellationToken ct)
     {

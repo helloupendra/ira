@@ -44,7 +44,7 @@ internal sealed class ControlTools(Func<IntPtr> targetWindow)
                 ["text"] = Schema.Text("Exactly what to type."),
                 ["pressEnter"] = Schema.Flag("Press Enter after typing (to search or send a line)."),
             }, "text"),
-            (args, ct) => Task.Run(() => Type(args), ct)),
+            (args, ct) => Task.Run(() => Type(args), ct)) { NeedsDesktop = true },
         new("pc_keys",
             "Press keys or a keyboard shortcut on this PC, in the window the person is in or in app: e.g. 'ctrl+l', "
             + "'ctrl+shift+t', 'enter', 'esc', 'down down enter'. Up to 12 presses. Never the Windows key, and never in a "
@@ -54,7 +54,7 @@ internal sealed class ControlTools(Func<IntPtr> targetWindow)
             {
                 ["keys"] = Schema.Text("The presses in order, separated by spaces; + joins a shortcut's keys (ctrl, shift, alt)."),
             }, "keys"),
-            (args, ct) => Task.Run(() => Keys(args), ct)),
+            (args, ct) => Task.Run(() => Keys(args), ct)) { NeedsDesktop = true },
         new("pc_click",
             "Click a button, link, tab, checkbox, menu item or row in the window the person is in or of app, found by "
             + "its label as shown on screen (or as read to screen readers); a field gets the cursor, ready for pc_type. "
@@ -66,7 +66,7 @@ internal sealed class ControlTools(Func<IntPtr> targetWindow)
                 ["role"] = Schema.OneOf("The kind of control, to tell apart two with one label.", [.. Roles.Keys, "any"]),
                 ["index"] = Schema.Integer("Which of several matches, 1 for the one nearest the top.", 1, 20),
             }, "label"),
-            (args, ct) => Task.Run(() => Click(args, ct), ct)),
+            (args, ct) => Task.Run(() => Click(args, ct), ct)) { NeedsDesktop = true },
         new("pc_scroll",
             "Scroll the window the person is in or of app. " + Prefer,
             "control", 3,
@@ -75,7 +75,7 @@ internal sealed class ControlTools(Func<IntPtr> targetWindow)
                 ["direction"] = Schema.OneOf("Which way the page should move into view.", ["up", "down", "left", "right"]),
                 ["amount"] = Schema.Integer("How far, in steps of three lines (default 5).", 1, 30),
             }, "direction"),
-            (args, ct) => Task.Run(() => Scroll(args), ct)),
+            (args, ct) => Task.Run(() => Scroll(args), ct)) { NeedsDesktop = true },
     ];
 
     private static JsonObject Step(JsonObject properties, string required)

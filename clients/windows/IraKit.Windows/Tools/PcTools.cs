@@ -11,7 +11,11 @@ public static class PcTools
     /// the one they were in just before.
     /// </param>
     /// <param name="policy">Where files may be found, read and opened (it can change in settings).</param>
-    public static Toolbox Create(Func<IntPtr> targetWindow, Func<PathPolicy>? policy = null)
+    /// <param name="locked">
+    /// Whether the PC is locked now. Then the tools that need its screen (screen, browser,
+    /// clipboard, control) say so; files and opening apps and links go on working.
+    /// </param>
+    public static Toolbox Create(Func<IntPtr> targetWindow, Func<PathPolicy>? policy = null, Func<bool>? locked = null)
     {
         policy ??= PathPolicy.Current;
         var apps = new Cached<IReadOnlyList<AppTools.App>>(AppTools.StartMenuApps, TimeSpan.FromMinutes(5));
@@ -21,7 +25,10 @@ public static class PcTools
             .. BrowserTools.Tools(),
             .. AppTools.Tools(apps.Get),
             .. new ControlTools(targetWindow).Tools(),
-        ]);
+        ])
+        {
+            Locked = locked,
+        };
     }
 
     /// <summary>A value worked out at most once in a while (the Start menu's apps take a moment to list).</summary>

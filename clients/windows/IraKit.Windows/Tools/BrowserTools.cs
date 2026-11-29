@@ -39,7 +39,7 @@ internal static class BrowserTools
             + "Only titles and addresses, never page contents. Use it for 'what is open in Chrome?'.",
             "browser", 0,
             Schema.Object(new JsonObject { ["browser"] = Schema.Text("Only this browser: chrome, edge, brave, firefox, vivaldi or opera.") }),
-            (args, ct) => Task.Run(() => List(args, ct), ct)),
+            (args, ct) => Task.Run(() => List(args, ct), ct)) { NeedsDesktop = true },
         new("browser_show_tab",
             "Bring one browser tab to the front, by words from its title or by its id from browser_tabs. To answer what a tab "
             + "shows ('how far is that upload?'), bring it to the front, then use screen_read. Say that you switched to it.",
@@ -50,7 +50,7 @@ internal static class BrowserTools
                 ["id"] = Schema.Text("The tab's id from browser_tabs."),
                 ["browser"] = Schema.Text("Only this browser: chrome, edge, brave, firefox, vivaldi or opera."),
             }),
-            (args, ct) => Task.Run(() => Show(args, ct), ct)),
+            (args, ct) => Task.Run(() => Show(args, ct), ct)) { NeedsDesktop = true },
     ];
 
     private static JsonNode List(JsonObject raw, CancellationToken ct)

@@ -56,6 +56,22 @@ public sealed class PcToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task While_the_PC_is_locked_only_files_and_opening_go_on()
+    {
+        Assert.Equal(
+            ["browser_show_tab", "browser_tabs", "clipboard_read", "pc_click", "pc_keys", "pc_scroll", "pc_type", "screen_read"],
+            _box.Tools.Where(t => t.NeedsDesktop).Select(t => t.Name).Order().ToList());
+
+        var locked = PcTools.Create(() => IntPtr.Zero, () => new PathPolicy(_home.Home), locked: () => true);
+        var (ok, _, error) = await locked.CallAsync("clipboard_read", [], AllSkills, CancellationToken.None);
+        Assert.False(ok);
+        Assert.Contains("this PC is locked", error);
+        var read = await locked.CallAsync("file_read", new JsonObject { ["path"] = @"~\Documents\report.txt" }, AllSkills, CancellationToken.None);
+        Assert.True(read.Ok, read.Error);
+        Assert.Equal("quarterly report", read.Content!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Unknown_arguments_are_refused() =>
         Assert.Contains("unknown argument(s): shell", await Refused("file_read", new JsonObject { ["path"] = "~", ["shell"] = "x" }));
 

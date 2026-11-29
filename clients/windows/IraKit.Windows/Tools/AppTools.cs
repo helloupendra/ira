@@ -55,7 +55,7 @@ internal static class AppTools
             "Read the text on this PC's clipboard, only when the person asks about what they copied. "
             + "Never what a password manager marked as private.",
             "clipboard", 0, Schema.Object(),
-            (args, ct) => Task.Run(() => Clipboard.Read(args), ct)),
+            (args, ct) => Task.Run(() => Clipboard.Read(args), ct)) { NeedsDesktop = true },
     ];
 
     public static bool IsNever(App app) => Matches(NeverApps, app);

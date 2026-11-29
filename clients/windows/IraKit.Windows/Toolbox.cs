@@ -16,7 +16,14 @@ public sealed record DeviceTool(
     string Skill,
     int Tier,
     JsonObject Parameters,
-    Func<JsonObject, CancellationToken, Task<JsonNode>> Run);
+    Func<JsonObject, CancellationToken, Task<JsonNode>> Run)
+{
+    /// <summary>
+    /// It works only on the screen the person sees (a window, the clipboard, keys and clicks):
+    /// while the PC is locked it is refused in words, never left to hang or fail oddly.
+    /// </summary>
+    public bool NeedsDesktop { get; init; }
+}
 
 /// <summary>The tools this PC offers, and the one place a call is checked before it runs.</summary>
 public sealed class Toolbox
@@ -34,6 +41,9 @@ public sealed class Toolbox
     /// <summary>Where each call that reached a tool is noted, for "What I read".</summary>
     public ReadLog? Log { get; set; }
 
+    /// <summary>Whether the PC is locked now; null: never (tests, and before Windows says).</summary>
+    public Func<bool>? Locked { get; set; }
+
     /// <summary>The tools as the hello lists them.</summary>
     public JsonArray HelloTools() => new(_tools.Values.Select(t => (JsonNode)new JsonObject
     {
@@ -45,8 +55,9 @@ public sealed class Toolbox
     }).ToArray());
 
     /// <summary>
-    /// Runs a call only if its skill is on both on the server and on this PC. The reply is the
-    /// tool's content, or a sentence saying why it did not run.
+    /// Runs a call only if its skill is on both on the server and on this PC, and, for a tool
+    /// that needs the screen, only while the PC is unlocked. The reply is the tool's content, or
+    /// a sentence saying why it did not run.
     /// </summary>
     public async Task<(bool Ok, JsonNode? Content, string? Error)> CallAsync(
         string name, JsonObject args, IReadOnlySet<string> allowedSkills, CancellationToken ct)
@@ -54,6 +65,7 @@ public sealed class Toolbox
         if (!_tools.TryGetValue(name, out var tool)) return (false, null, $"this PC has no tool called {name}");
         if (!allowedSkills.Contains(tool.Skill))
             return (false, null, $"the {tool.Skill} skill is off on this PC; switch it on in Ira's settings on the PC");
+        if (tool.NeedsDesktop && Locked?.Invoke() == true) return (false, null, LockedNote(tool));
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(CallLimit);
@@ -81,6 +93,11 @@ public sealed class Toolbox
             return (false, null, $"{name} failed on this PC ({e.GetType().Name})");
         }
     }
+
+    /// <summary>What the model hears for a tool that needs the screen while the PC is locked.</summary>
+    internal static string LockedNote(DeviceTool tool) =>
+        $"this PC is locked, and {tool.Name} works only on its unlocked screen: it works again once the person unlocks "
+        + "the PC (finding and reading files works while it is locked)";
 
     private void Note(DateTimeOffset at, string name, JsonObject args, JsonNode? content, bool ok) =>
         Log?.Add(new ReadEntry(at, name, ReadLog.Target(name, args, content), ok));

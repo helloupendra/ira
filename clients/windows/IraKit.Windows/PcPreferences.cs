@@ -25,7 +25,8 @@ public sealed record Shortcut(string Name, uint Modifiers, uint Key)
 
 /// <summary>
 /// How the person set Ira up on this PC, apart from the pairing (so pairing again keeps it):
-/// the shortcut that opens the panel and the folders Ira may use.
+/// the shortcut that opens the panel, the folders Ira may use, starting at sign-in and
+/// keeping the PC awake.
 /// </summary>
 public sealed record PcPreferences
 {
@@ -42,6 +43,19 @@ public sealed record PcPreferences
     /// network named on your Ira keeps its name; empty until first needed.
     /// </summary>
     public string NetworkSalt { get; init; } = "";
+
+    /// <summary>
+    /// Ira starts when the person signs in to Windows: on unless they switched it off, so a PC
+    /// that restarted overnight is back with its person's Ira before they are.
+    /// </summary>
+    public bool StartAtLogin { get; init; } = true;
+
+    /// <summary>"Keep this PC awake for Ira", as kept in the file: plugged_in (the default), always or working.</summary>
+    public string KeepAwake { get; init; } = KeepAwakeChoices.Default.Wire();
+
+    /// <summary>The keep-awake choice, the default for a word this version does not know.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public KeepAwakeChoice KeepAwakeChoice => KeepAwakeChoices.FromWire(KeepAwake);
 
     /// <summary>These preferences with a salt, made now if there was none.</summary>
     public PcPreferences WithSalt() =>
