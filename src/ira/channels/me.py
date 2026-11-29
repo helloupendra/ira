@@ -34,6 +34,8 @@ from ira.channels.schemas import (
     WebSearchState,
 )
 from ira.devices.store import SKILLS
+from ira.feed import delete_user as feed_delete
+from ira.feed import export as feed_export
 from ira.modes import Mode, ModeState
 from ira.runtime import Runtime
 from ira.usersettings import (
@@ -415,6 +417,8 @@ def export_data(runtime: Runtime, principal: Principal) -> dict[str, Any]:
         "businesses": [vars(b) for b in runtime.businesses.list(user_id)],
         # Drop: the list of items (the files themselves are downloaded one by one).
         "drop": [i.public() for i in runtime.drop.list(user_id, limit=10_000)],
+        # The feed's items, for its owner (nobody else has any).
+        "feed": feed_export(runtime.store, user_id),
     }
 
 
@@ -495,6 +499,7 @@ async def delete_my_data(
         store.execute("DELETE FROM reports WHERE user_id = ?", (user_id,))
         store.execute("DELETE FROM businesses WHERE user_id = ?", (user_id,))
         runtime.drop.delete_user(user_id)  # the items and their files
+        feed_delete(store, user_id)
         store.execute("DELETE FROM device_pairings WHERE user_id = ?", (user_id,))
         devices = store.execute("DELETE FROM devices WHERE user_id = ?", (user_id,)).rowcount
         settings = store.execute("DELETE FROM user_settings WHERE user_id = ?", (user_id,)).rowcount

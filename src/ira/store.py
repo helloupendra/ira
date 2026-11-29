@@ -434,6 +434,25 @@ CREATE TABLE IF NOT EXISTS reminders (
 );
 CREATE INDEX IF NOT EXISTS reminders_user ON reminders (user_id, done_at);
 
+-- Your feed: what the feed owner's own systems sent (docs/personal-assistant.md). text is
+-- as it came (Telegram-style HTML), plain the same without tags, for search. key is the
+-- sender's id for the item: a retry with the same one is the same item.
+CREATE TABLE IF NOT EXISTS feed_items (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    category    TEXT NOT NULL,
+    section     TEXT NOT NULL,
+    text        TEXT NOT NULL,
+    plain       TEXT NOT NULL,
+    severity    TEXT NOT NULL DEFAULT 'info',
+    at          REAL NOT NULL,
+    received_at REAL NOT NULL,
+    key         TEXT,
+    UNIQUE (user_id, key)
+);
+CREATE INDEX IF NOT EXISTS feed_items_user ON feed_items (user_id, at);
+CREATE INDEX IF NOT EXISTS feed_items_at ON feed_items (at);
+
 CREATE TABLE IF NOT EXISTS pairing_codes (
     code_hash  TEXT PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users (id),

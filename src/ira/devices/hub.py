@@ -439,6 +439,8 @@ class DeviceHub:
             with contextlib.suppress(asyncio.QueueFull):
                 queue.put_nowait(row)
         frame = {"type": "event", **{k: row[k] for k in ("event", "title", "text", "at")}}
+        if (row.get("data") or {}).get("urgency") == "urgent":  # it breaks through every mode
+            frame["urgency"] = "urgent"
         active = {device.id for device in self.devices.for_user(user_id)}
         for connection in list(self.connections.values()):
             # The kinds that show events themselves (a notification); a Mac hears them elsewhere.

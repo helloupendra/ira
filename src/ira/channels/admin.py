@@ -265,13 +265,19 @@ def conversation(
 
 
 PRIVATE_OUTPUT = "(private: what this person's device returned is shown only to them)"
+PRIVATE_ANSWER = "(private: an answer from this person's own feed is shown only to them)"
 PRIVATE_ACTION = "(private: an action on this person's own device)"
 
 
 def hide_private(message: dict[str, Any]) -> dict[str, Any]:
-    """Someone else's message as an admin sees it: no device output, no device action."""
+    """Someone else's message as an admin sees it: no device output, no device action, and no
+    answer made from their feed."""
     if message.get("private"):
-        message = {**message, "content": PRIVATE_OUTPUT}
+        if message.get("role") == "assistant":  # its words, and what it asked the feed
+            calls = [{**c, "arguments": "{}"} for c in message.get("tool_calls") or []]
+            message = {**message, "content": PRIVATE_ANSWER, "tool_calls": calls}
+        else:
+            message = {**message, "content": PRIVATE_OUTPUT}
     action = message.get("action")
     if action and action.get("device_id") is not None:
         message = {**message, "action": {**action, "summary": PRIVATE_ACTION}}

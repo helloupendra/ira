@@ -32,6 +32,7 @@ from ira.channels import (
     connectors,
     devices,
     drop,
+    feed,
     learning,
     live,
     market,
@@ -529,13 +530,15 @@ ADMIN_PLACEHOLDER = """<!doctype html><html lang="en"><head><meta charset="utf-8
 
 
 async def _clean_up(runtime: Runtime) -> None:
-    """Every hour, delete Drop items past their time, with their files, and the log rows past
-    the days set under ``retention``."""
+    """Every hour, delete Drop items past their time, with their files, the log rows past
+    the days set under ``retention``, and feed items past ``feed.retention_days``."""
     from ira import retention
+    from ira.feed import clean as clean_feed
 
     jobs = (
         ("Drop", runtime.drop.clean),
         ("old log rows", lambda: retention.clean(runtime.store, runtime.settings.retention)),
+        ("the feed", lambda: clean_feed(runtime.store, runtime.settings.feed.retention_days)),
     )
     while True:
         for name, job in jobs:
@@ -647,6 +650,8 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
             from ira.marketday import MarketDay
 
             tasks.append(asyncio.create_task(MarketDay(runtime).run(), name="ira-market-day"))
+        if start_channels and runtime.github_feed is not None:
+            tasks.append(asyncio.create_task(runtime.github_feed.run(), name="ira-feed-github"))
         if start_channels and runtime.settings.channels.telegram.enabled:
             from ira.channels.telegram import drop_notifier, event_notifier, start_telegram
 
@@ -723,6 +728,7 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
     app.include_router(approvals.keys)
     app.include_router(drop.router)
     app.include_router(market.router)
+    app.include_router(feed.router)
     devices.mask_tokens_in_logs()
 
     @app.get("/pair", include_in_schema=False)

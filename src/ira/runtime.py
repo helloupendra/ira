@@ -19,6 +19,7 @@ from ira.config import ConfigError, ProviderConfig, Settings, secret
 from ira.conversations import Conversations
 from ira.devices import DeviceHub, Devices
 from ira.drop import Drop
+from ira.feed import MIN_KEY_CHARS, Feed
 from ira.learning.learner import Learner
 from ira.learning.people import people_tools
 from ira.learning.reminders import reminder_tools
@@ -90,6 +91,10 @@ class Runtime:
     search: Search | None = None
     # The price feed behind Market mode; None when ira.yaml sets none.
     market: MarketFeed | None = None
+    # Your feed: what its owner's own systems send; None when ira.yaml names no owner.
+    feed: Feed | None = None
+    # The feed owner's GitHub activity, read every few minutes; None unless feed.github is set.
+    github_feed: Any = None
     # What each person let Ira notice about their day, and what it learned.
     learning: LearningService | None = None
     learner: Learner | None = None
@@ -122,6 +127,7 @@ class Runtime:
                 key_header=market.key_header,
                 seconds=market.cache_seconds,
             )
+        self._set_up_feed()
         if self.learning is None:
             hub = self.hub
             self.learning = LearningService(
@@ -209,6 +215,95 @@ class Runtime:
                 user_id, state, except_device=device_id
             )
 
+    def _set_up_feed(self) -> None:
+        """The feed, when ira.yaml names its owner. Its key must be in the environment and
+        long, or the server does not start: a feed anyone could write to is worse than none."""
+        cfg = self.settings.feed
+        if self.feed is None and cfg.owner:
+            key = secret(cfg.key_env, purpose="the feed (feed.owner is set)")
+            if key is None or len(key) < MIN_KEY_CHARS:
+                raise ConfigError(
+                    f"{cfg.key_env} must be at least {MIN_KEY_CHARS} characters; make one with "
+                    "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+                )
+            self.feed = Feed(
+                self.store,
+                self.accounts,
+                owner=cfg.owner,
+                key=key,
+                keep_days=cfg.retention_days,
+                max_text=cfg.max_text,
+                per_minute=cfg.per_minute,
+            )
+        if self.github_feed is None and self.feed is not None and cfg.github is not None:
+            from ira.feedgithub import GitHubFeed
+
+            github = cfg.github
+            self.github_feed = GitHubFeed(
+                self.feed,
+                github.login,
+                secret(github.token_env, purpose="the feed's GitHub activity") or "",
+                repos=github.repos,
+                minutes=github.minutes,
+                on_new=self.feed_added,
+            )
+
+    async def feed_added(self, user_id: int, item: dict[str, Any]) -> None:
+        """A new item in the feed: to its person's open web app at once, and a high one as an
+        urgent alert to all their devices and channels, as the modes' alert policy has it."""
+        from ira.devices.protocol import MAX_TEXT, MAX_TITLE, Event, clean_line, clean_text
+        from ira.feed import plain_text
+        from ira.modes import NOW, delivery
+
+        if self.hub is None:
+            return
+        self.hub.tell_listeners(user_id, {"type": "feed", "item": item}, kind="feed")
+        if item.get("severity") != "high":
+            return  # warn and info stay in the feed: nothing batches them for Kaam yet
+        if delivery(self.assistant.modes.get(user_id).mode, "urgent") != NOW:
+            return
+        title = clean_line(f"{item['category']} · {item['section']}", MAX_TITLE)
+        data = {
+            "feed_id": item["id"],
+            "category": item["category"],
+            "section": item["section"],
+            "urgency": "urgent",
+        }
+        text = clean_text(plain_text(item["text"]), MAX_TEXT)
+        await self.hub.publish(user_id, None, Event("feed_alert", title, text, data))
+
+    def feed_tools(self, user_id: int) -> list[PersonalTool]:
+        """feed_read, for the feed's owner and nobody else: what is in it, counted and found."""
+        from ira.feed import TOOL_PARAMETERS, FeedError, read_for_model, tool_description
+        from ira.tools.registry import ToolError
+        from ira.usersettings import now_for
+
+        feed = self.feed
+        if feed is None or not feed.is_owner(user_id):
+            return []
+
+        async def read(arguments: dict[str, Any]) -> Any:
+            if not feed.is_owner(user_id):  # asked again when it runs
+                raise ToolError("there is no feed for this person")
+            now = now_for(self.assistant.user_settings.get(user_id), feed.clock())
+            try:
+                return await asyncio.to_thread(read_for_model, feed, user_id, arguments, now)
+            except FeedError as exc:
+                raise ToolError(str(exc)) from None
+
+        return [
+            PersonalTool(
+                name="feed_read",
+                description=tool_description(feed.categories(user_id)),
+                parameters=TOOL_PARAMETERS,
+                tier=0,
+                # Written by the person's own systems, and by others (a pull request's title).
+                source="feed",
+                label="Feed",
+                run=read,
+            )
+        ]
+
     async def _run_personal_action(self, pending: Any) -> Any:
         """A confirmed action of the person's own tool, found again by its name."""
         from ira.tools.registry import ToolError
@@ -236,6 +331,7 @@ class Runtime:
         if self.assistant.user_settings.get(user_id).web_search:
             tools += self.search.tools()
         tools += self.mode_tools(user_id)
+        tools += self.feed_tools(user_id)
         if self.learning is not None and self.learner is not None:
             tools += reminder_tools(self.learning, user_id, self.learner.zone(user_id))
             tools += people_tools(self.learning.data, user_id)
@@ -553,6 +649,8 @@ class Runtime:
             await self.search.aclose()
         if self.market is not None:
             await self.market.aclose()
+        if self.github_feed is not None:
+            await self.github_feed.aclose()
         close = getattr(self.telegram_api, "aclose", None)
         if close is not None:
             await close()

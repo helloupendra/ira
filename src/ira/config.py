@@ -9,6 +9,7 @@ variables that are already set.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -287,6 +288,56 @@ class MarketConfig(_Strict):
     cache_seconds: float = Field(default=3.0, ge=0.5, le=60)
 
 
+GITHUB_LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+GITHUB_REPO = re.compile(r"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
+
+
+class GitHubFeedConfig(_Strict):
+    """The feed owner's GitHub activity, read every few minutes into the GitHub category."""
+
+    login: str  # their GitHub username: whose activity is read
+    # A token that reads their activity and their repositories' Actions runs, in .env.
+    token_env: str = "IRA_GITHUB_TOKEN"
+    minutes: float = Field(default=5, ge=1, le=60)
+    # Repositories whose CI runs are read too, as owner/name. Those in their recent activity
+    # always are; at most 10 in all.
+    repos: list[str] = Field(default_factory=list, max_length=10)
+
+    @field_validator("login")
+    @classmethod
+    def _check_login(cls, value: str) -> str:
+        if not GITHUB_LOGIN.fullmatch(value.strip()):
+            raise ValueError("login must be a GitHub username")
+        return value.strip()
+
+    @field_validator("repos")
+    @classmethod
+    def _check_repos(cls, value: list[str]) -> list[str]:
+        for repo in value:
+            if not GITHUB_REPO.fullmatch(repo):
+                raise ValueError(f"{repo!r} is not owner/name")
+        return value
+
+
+class PersonalFeedConfig(_Strict):
+    """Messages another system pushes in for one account ("Your feed" in
+    docs/personal-assistant.md). Off until ``owner`` names that account; for everyone else
+    it does not exist."""
+
+    owner: str | None = None  # the account's email, or its id
+    # The shared key the sender puts in Authorization: Bearer, in .env.
+    key_env: str = "IRA_FEED_KEY"
+    retention_days: int = Field(default=30, ge=1, le=3650)
+    max_text: int = Field(default=16_000, ge=100, le=100_000)  # Telegram's limit is 4,096
+    per_minute: int = Field(default=240, ge=1, le=6000)  # items taken, for the whole server
+    github: GitHubFeedConfig | None = None
+
+    @field_validator("owner")
+    @classmethod
+    def _check_owner(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+
 class Settings(_Strict):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     data_dir: Path = Path("data")
@@ -297,6 +348,7 @@ class Settings(_Strict):
     actions: ActionsConfig = Field(default_factory=ActionsConfig)
     search: SearchConfig = Field(default_factory=SearchConfig)
     market: MarketConfig = Field(default_factory=MarketConfig)
+    feed: PersonalFeedConfig = Field(default_factory=PersonalFeedConfig)
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
     drop: DropConfig = Field(default_factory=DropConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)

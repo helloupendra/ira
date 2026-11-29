@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, RootModel, model_validator
+from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
 
 from ira.security import PIN_MAX_LENGTH, PIN_MIN_LENGTH
 
@@ -1287,7 +1287,8 @@ class EventView(BaseModel):
         description="From a device: watch_done, task_progress, task_done, task_failed or "
         "task_reply (a coding task's answer to the person's message). "
         "From Ira: reminder, "
-        "nudge, or learning_question (data.learning_id: answer it with approve or reject)."
+        "nudge, learning_question (data.learning_id: answer it with approve or reject), or "
+        "feed_alert (a high-severity item in your feed; data.feed_id, data.urgency: urgent)."
     )
     title: str
     text: str
@@ -1641,3 +1642,72 @@ class ConnectionUpdate(BaseModel):
     enabled: bool | None = None
     tools: dict[str, ConnectionToolChange] = Field(default_factory=dict)
     pin: str | None = Field(default=None, description="Needed to switch a connection back on.")
+
+
+# Your feed ("Your feed" in docs/personal-assistant.md).
+
+
+class FeedIngest(BaseModel):
+    """One item from the system that fills the owner's feed. Fields it does not know are
+    ignored, so a sender that adds one keeps working."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    category: str = Field(default="Market", max_length=80, description="Market, GitHub, ...")
+    section: str = Field(min_length=1, max_length=80, description="Trades, Risk, CI, ...")
+    text: str = Field(
+        min_length=1, description="Telegram-style HTML (<b>, <i>, <code>, <pre>, <a>), kept raw."
+    )
+    ts: str | None = Field(
+        default=None,
+        max_length=64,
+        description="When it happened, ISO 8601 (UTC without a zone); left out, when it came. "
+        "A time ahead of the server's clock counts as now.",
+    )
+    id: str | None = Field(
+        default=None,
+        max_length=200,
+        description="The sender's id for it: sent again, it is the same item (200, not 202).",
+    )
+    severity: Literal["info", "warn", "high"] = Field(
+        default="info", description="high: also an urgent alert to the owner's devices."
+    )
+
+
+class FeedAccepted(BaseModel):
+    ok: bool = True
+    id: int = Field(description="The item's id in the feed.")
+    duplicate: bool = Field(description="This id came before: nothing new was kept.")
+
+
+class FeedItemView(BaseModel):
+    id: int
+    category: str
+    section: str
+    text: str = Field(description="As it was sent: Telegram-style HTML. Show it safely.")
+    severity: Literal["info", "warn", "high"]
+    at: float = Field(description="When it happened, Unix seconds.")
+    received_at: float = Field(description="When it came, Unix seconds.")
+
+
+class FeedSectionView(BaseModel):
+    category: str
+    name: str
+    count: int
+    last_at: float = Field(description="Its newest item's time.")
+    last_id: int = Field(description="Its newest item's id: above what you saw, it is unread.")
+
+
+class FeedSectionCount(BaseModel):
+    name: str
+    count: int
+    last_at: float
+    last_id: int
+
+
+class FeedCategoryView(BaseModel):
+    name: str
+    count: int
+    last_at: float
+    last_id: int
+    sections: list[FeedSectionCount]

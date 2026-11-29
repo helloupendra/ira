@@ -468,7 +468,8 @@ def clear_my_events(
 @router.get(
     "/v1/me/events/stream",
     summary="Your devices' events as server-sent events, as they happen; Drop changes as "
-    "`event: drop`, mode switches as `event: mode` and offers as `event: mode_suggestion`",
+    "`event: drop`, mode switches as `event: mode`, offers as `event: mode_suggestion` and, "
+    "for the feed's owner, new feed items as `event: feed`",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {"schema": {"type": "object"}}}}},
 )
@@ -509,6 +510,11 @@ async def my_event_stream(
                     if current.can("drop"):
                         frame = json.dumps(row["drop"], ensure_ascii=False)
                         yield f"event: drop\ndata: {frame}\n\n"
+                    continue
+                if "feed" in row:  # queued for the feed's owner only, and asked again here
+                    if runtime.feed is not None and runtime.feed.is_owner(current.user.id):
+                        frame = json.dumps(row["feed"], ensure_ascii=False)
+                        yield f"event: feed\ndata: {frame}\n\n"
                     continue
                 data = EventView(**row).model_dump(mode="json")
                 yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"

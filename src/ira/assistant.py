@@ -359,7 +359,7 @@ def taints(tool: PersonalTool) -> bool:
     needs a yes or a PIN may then come only from the person's own words. A tool that acts
     returns its own status ("Opened YouTube"), which does not, but a read taints whatever its
     tier: Android's screen_read takes a PIN, and shows what is on the screen all the same."""
-    if tool.source in ("web", "connector", "drop"):
+    if tool.source in ("web", "connector", "drop", "feed"):
         return True
     if tool.source != "device":
         return False
@@ -1393,6 +1393,12 @@ class Assistant:
             history.append(Message(role="assistant", content=final_text, model=wrap_model))
 
         so_far.saved = True
+        if any(personal[name].source == "feed" for name in used if name in personal):
+            # An answer made from the feed tells what is in it: only its person sees it, as
+            # with what the feed returned (an admin's transcript shows a placeholder).
+            for message in history[start:]:
+                if message.role == "assistant":
+                    message.private = True
         ids = self.conversations.append(conversation_id, history[start:])
         if self.after_turn is not None and user_id is not None and text is not None:
             task = asyncio.create_task(self.after_turn(user_id, text))
