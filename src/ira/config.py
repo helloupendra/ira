@@ -29,7 +29,7 @@ class _Strict(BaseModel):
 
 
 class ProviderConfig(_Strict):
-    type: Literal["openai", "anthropic", "bedrock_mantle", "fake"]
+    type: Literal["openai", "anthropic", "bedrock_mantle", "claude_code", "fake"]
     base_url: str | None = None
     api_key_env: str | None = None
     auth: Literal["auto", "none", "bearer", "x-api-key", "sigv4"] = "auto"
@@ -38,6 +38,12 @@ class ProviderConfig(_Strict):
     headers: dict[str, str] = Field(default_factory=dict)
     max_tokens_field: str = "max_tokens"
     stream_usage: bool = True
+    # claude_code: the CLI to run, the home it keeps its files in, short names for its models
+    # ("deep": "claude-opus-5-5"), and an effort level. It signs in from CLAUDE_CODE_OAUTH_TOKEN.
+    command: list[str] = Field(default_factory=lambda: ["claude"])
+    home: str | None = None
+    models: dict[str, str] = Field(default_factory=dict)
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
 
 
 class PriceConfig(_Strict):

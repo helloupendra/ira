@@ -439,7 +439,7 @@ def _build_providers(
         if name not in used:
             continue
         try:
-            http = build_http(name, cfg) if cfg.type != "fake" else None
+            http = build_http(name, cfg) if cfg.type not in ("fake", "claude_code") else None
             providers[name] = build_provider(name, cfg, http)
         except Exception as exc:
             broken[name] = _error_text(exc)

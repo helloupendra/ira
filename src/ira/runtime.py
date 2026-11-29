@@ -604,6 +604,10 @@ def build_http(name: str, cfg: ProviderConfig) -> HttpClient:
 def build_provider(name: str, cfg: ProviderConfig, http: HttpClient | None) -> ChatProvider:
     if cfg.type == "fake":
         return RouterProvider()
+    if cfg.type == "claude_code":
+        from ira.models.claude_code import ClaudeCodeProvider
+
+        return ClaudeCodeProvider(cfg.command, home=cfg.home, models=cfg.models, effort=cfg.effort)
     assert http is not None
     if cfg.type == "anthropic":
         return AnthropicProvider(http)
@@ -632,7 +636,7 @@ def build_runtime(
     for name, cfg in settings.models.providers.items():
         if name not in used and name not in voice_providers:
             continue  # configured but unused: do not demand its key
-        http = build_http(name, cfg) if cfg.type != "fake" else None
+        http = build_http(name, cfg) if cfg.type not in ("fake", "claude_code") else None
         if http is not None:
             https[name] = http
         providers[name] = build_provider(name, cfg, http)
