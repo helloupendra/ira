@@ -54,23 +54,17 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin/Ira" "$app/Contents/MacOS/Ira"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# The icon: the repository's mark, drawn at every size macOS asks for, with
-# the margin macOS icons have.
-icon_svg="$repo/src/ira/web/static/icon.svg"
+# The icon: Resources/AppIcon.png (the repository's mark with the margin and shadow macOS
+# icons have, drawn by scripts/make_icons.py), at every size macOS asks for.
+icon_png="$here/Resources/AppIcon.png"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 iconset="$work/Ira.iconset"
 mkdir -p "$iconset"
-if ! sips -s format png -z 824 824 "$icon_svg" --out "$work/mark.png" >/dev/null 2>&1; then
-  # An older sips without SVG: Quick Look renders it instead.
-  qlmanage -t -s 824 -o "$work" "$icon_svg" >/dev/null 2>&1
-  mv "$work/icon.svg.png" "$work/mark.png"
-fi
-sips -p 1024 1024 "$work/mark.png" --out "$work/icon-1024.png" >/dev/null
 for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" "$work/icon-1024.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+  sips -z "$size" "$size" "$icon_png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
   double=$((size * 2))
-  sips -z "$double" "$double" "$work/icon-1024.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+  sips -z "$double" "$double" "$icon_png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/Ira.icns"
 

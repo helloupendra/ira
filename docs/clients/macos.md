@@ -600,8 +600,8 @@ runtime, `xcrun notarytool submit` would send the dmg to Apple, and
 downloaded app with a double-click, and permissions would carry over between
 releases. Until then, the first open is right-click, Open (or Open Anyway).
 
-`make-app.sh` builds in release mode, draws the icon from
-`src/ira/web/static/icon.svg` with `sips` and `iconutil`, writes
+`make-app.sh` builds in release mode, packs the icon from
+`clients/macos/Resources/AppIcon.png` with `sips` and `iconutil`, writes
 `Info.plist` (bundle id `in.ira.mac`, `LSUIElement`, the permission
 sentences), signs ad hoc with `codesign --sign -`, and packs the zip and the
 dmg with `ditto` and `hdiutil`. CI runs the same three commands on a macOS
