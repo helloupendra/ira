@@ -16,11 +16,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -557,6 +559,7 @@ private fun Modifier.takeNoTouches(): Modifier =
  * The foot of every mode: a notice or a failed send, the ask bar, and the switcher. Its
  * colours follow the new paper as it spreads (the design's switcher ink).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Foot(
     stage: ModeStage,
@@ -608,7 +611,8 @@ internal fun Foot(
             sending = sending,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
         )
-        ModeSwitcher(stage.to, ink, onPick, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
+        // While the keyboard is up the switcher steps aside, for the words.
+        if (!WindowInsets.isImeVisible) ModeSwitcher(stage.to, ink, onPick, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
     }
 }
 

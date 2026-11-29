@@ -1,5 +1,6 @@
 package io.github.helloupendra.ira.ui
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,11 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +73,7 @@ private object Paper {
  * in large words; under them the answer Ira is working on and an approval as single lines.
  * An urgent alert turns it warm and offers Market mode; a suggestion asks in large words.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SukoonLayer(stage: ModeStage, role: LayerRole, view: TalkView, handlers: TalkHandlers) {
     Column(Modifier.fillMaxSize()) {
@@ -85,9 +91,13 @@ fun SukoonLayer(stage: ModeStage, role: LayerRole, view: TalkView, handlers: Tal
             NavIcons(view, handlers, Color(0xFF8A8A90))
         }
         SetupAndWindow(view, handlers, Modifier.padding(horizontal = 26.dp).block(stage, role, 1))
-        Box(Modifier.fillMaxWidth().padding(top = 26.dp), contentAlignment = Alignment.Center) { Dock(stage, IraMode.SUKOON, 148.dp) }
+        // With the keyboard up the pearl makes room for the words; the object follows its dock.
+        val typing = WindowInsets.isImeVisible
+        val pearl by animateDpAsState(if (typing) 84.dp else 148.dp, label = "pearl")
+        val above by animateDpAsState(if (typing) 4.dp else 26.dp, label = "above")
+        Box(Modifier.fillMaxWidth().padding(top = above), contentAlignment = Alignment.Center) { Dock(stage, IraMode.SUKOON, pearl) }
         StateLine(view, handlers, Modifier.fillMaxWidth().padding(top = 10.dp).block(stage, role, 2))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             val urgent = view.urgent
             val suggestion = view.suggestion
             when {
