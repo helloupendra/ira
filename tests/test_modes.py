@@ -43,6 +43,10 @@ from ira.modes import (
         ("normal mood mein jao", Mode.SUKOON),
         ("इरा, शांत", Mode.SUKOON),
         ("इरा, मार्केट मोड।", Mode.MARKET),
+        # As Amazon Transcribe wrote Polly's spoken switches on 29 Nov 2026.
+        ("ऐरा, चलो काम शुरू करते हैं।", Mode.KAAM),
+        ("ईरा, एग्रेसिव मोडे", Mode.MARKET),
+        ("Era market mode on Karo.", Mode.MARKET),
     ],
 )
 def test_a_switch_phrase_names_its_mode(text, mode):

@@ -65,11 +65,16 @@ ON_THEIR_OWN = frozenset({
     "agressive", "aggresive", "halo",
     "सुकून", "सुकुन", "शांत", "नॉर्मल", "नार्मल", "एग्रेसिव", "अग्रेसिव", "ऐग्रेसिव",
 })
-# Words that ask for a switch.
+# Words that ask for a switch, with the spellings speech-to-text gives them ("मोडे").
 CUES = frozenset({
-    "mode", "mood", "shuru", "chalu", "start", "on", "switch", "activate", "enable",
+    "mode", "mod", "mood", "shuru", "chalu", "start", "on", "switch", "activate", "enable",
     "badlo", "lagao",
-    "मोड", "मूड", "शुरू", "चालू", "ऑन", "ओन", "स्टार्ट", "स्विच", "बदलो", "लगाओ",
+    "मोड", "मोडे", "मॉड", "मूड", "शुरू", "चालू", "ऑन", "ओन", "स्टार्ट", "स्विच", "बदलो", "लगाओ",
+})
+# How speech-to-text writes "Ira" (heard on 29 Nov 2026: "ऐरा", "ईरा", "Era").
+NAME_SOUNDS = frozenset({
+    "ira", "iraa", "eera", "era", "aira", "ayra", "irah",
+    "इरा", "ईरा", "ऐरा", "आइरा", "इरह",
 })
 # The small words around a request.
 _FILLER = frozenset("""
@@ -102,7 +107,7 @@ def switch_request(
     words = _normalise(text).split()
     if not words or len(words) > 14:
         return None
-    named = {word for name in names for word in _normalise(name).split()}
+    named = {word for name in names for word in _normalise(name).split()} | NAME_SOUNDS
     found: set[Mode] = set()
     cue = alone = False
     for word in words:
