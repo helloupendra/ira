@@ -45,6 +45,8 @@ final class ModeController: NSObject {
     private var housekeeping: Timer?
     private var housekeepingTicks = 0
     private var lastRead = Date.distantPast
+    /// When the person last chose a mode here: a read sent before it is older news.
+    private var lastChoice = Date.distantPast
     private var keyMonitor: Any?
     private var watchers: Set<AnyCancellable> = []
     private var observers: [NSObjectProtocol] = []
@@ -132,7 +134,7 @@ final class ModeController: NSObject {
         refreshWords()
     }
 
-    private func refreshWords() {
+    func refreshWords() {
         windowModel.hotKey = hotKeyText()
         windowModel.wakePhrase = model.settings.wakeWord ? model.wake.phrase : nil
     }
@@ -146,6 +148,7 @@ final class ModeController: NSObject {
             mode == .sukoon ? holdIsland(8) : showWindow(activate: true)
             return
         }
+        lastChoice = Date()
         if stage.change != nil {
             queued = (mode, true)
             return
@@ -175,6 +178,7 @@ final class ModeController: NSObject {
     }
 
     func accept(daily: Bool) {
+        lastChoice = Date()
         run(machine.accept(daily: daily), activate: true)
     }
 
@@ -190,6 +194,8 @@ final class ModeController: NSObject {
         if event.urgent {
             deck.urgent = event
             Notifier.post(title: event.title.isEmpty ? "Urgent" : event.title, body: event.text)
+            // It breaks through: Kaam's and Market's window comes forward, without taking the keyboard.
+            if stage.shown != .sukoon, stage.change == nil { showWindow(activate: false) }
         } else if stage.shown == .sukoon {
             holdIsland(10)
         }
@@ -298,11 +304,13 @@ final class ModeController: NSObject {
 
     private func read() {
         guard let client = model.serverClient() else { return }
-        lastRead = Date()
+        let asked = Date()
+        lastRead = asked
         Task {
             do {
                 let state = try await client.mode()
                 if let daily = state.marketDaily { deck.marketDaily = daily }
+                guard asked > lastChoice else { return }  // the person chose since it was asked
                 follow(state.mode)
             } catch let failure as AskClient.Failure where failure.status == 404 {
                 machine.failed(status: 404)
@@ -366,6 +374,12 @@ final class ModeController: NSObject {
         panel.contentView = host
         islandHost = host
         islandPanel = panel
+        // The pearl moves only while the island can be seen.
+        observers.append(NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.islandDrawn() }
+        })
         fitIsland(host.fittingSize)
         return panel
     }
@@ -379,6 +393,11 @@ final class ModeController: NSObject {
             x: visible.maxX - size.width + IslandRoot.trailing - 12, y: visible.maxY - size.height + IslandRoot.top - 8,
             width: size.width, height: size.height)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+
+    private func islandDrawn() {
+        let drawn = islandShown && (islandPanel?.occlusionState.contains(.visible) ?? false)
+        if deck.islandShown != drawn { deck.islandShown = drawn }
     }
 
     private func hover(_ inside: Bool) {
@@ -396,9 +415,10 @@ final class ModeController: NSObject {
     private var islandWanted: Bool {
         guard stage.shown == .sukoon, stage.change == nil else { return false }
         let conversation = model.conversation
-        if deck.urgent != nil || deck.suggestion != nil || conversation.waiting != nil { return true }
-        // Chatting in Ira's own window: the island does not echo it.
+        if deck.urgent != nil || deck.suggestion != nil { return true }
+        // Chatting in Ira's own window: the island does not echo it (an approval shows there too).
         if mainWindowInFront() { return false }
+        if conversation.waiting != nil { return true }
         if conversation.listening || conversation.busy || conversation.mode == .speaking || islandHover { return true }
         return Date() < islandHold
     }
@@ -483,7 +503,7 @@ final class ModeController: NSObject {
         // The object leaves its old look now; it is drawn by the overlay from here.
         if !reduced {
             let a = dockOnScreen(from)
-            overlay.show(over: overlayFrame())
+            overlay.show(over: overlayFrame(around: dockOnScreen(to)))
             overlay.draw(
                 IraObject.shape(from, t: ObjectClock.ms(), palette: palette), t: ObjectClock.ms(), centre: NSPoint(x: a.midX, y: a.midY),
                 size: CGFloat(IraObject.canvas(for: from, width: Double(a.width))), warm: deck.urgent != nil)
@@ -590,7 +610,7 @@ final class ModeController: NSObject {
         }
         switch look {
         case .sukoon:
-            let visible = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+            let visible = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1512, height: 945)
             return NSRect(x: visible.maxX - 12 - 520 + 22 + 6, y: visible.maxY - 8 - 18 - 62, width: 56, height: 56)
         case .kaam:
             let frame = windowController?.window.frame ?? NSRect(x: 0, y: 0, width: 1040, height: 594)
@@ -606,11 +626,11 @@ final class ModeController: NSObject {
         CGPoint(x: point.x - window.frame.minX, y: window.frame.maxY - point.y)
     }
 
-    /// The screens the object crosses.
-    private func overlayFrame() -> NSRect {
-        var frame = NSRect.null
-        for screen in NSScreen.screens { frame = frame.union(screen.frame) }
-        return frame.isNull ? NSRect(x: 0, y: 0, width: 1512, height: 982) : frame
+    /// The screen the object arrives on (a window shows on one display at a time).
+    private func overlayFrame(around dock: NSRect) -> NSRect {
+        let centre = NSPoint(x: dock.midX, y: dock.midY)
+        let screen = NSScreen.screens.first { $0.frame.contains(centre) } ?? NSScreen.main ?? NSScreen.screens.first
+        return screen?.frame ?? NSRect(x: 0, y: 0, width: 1512, height: 982)
     }
 
     // MARK: Reading the server while a look shows it

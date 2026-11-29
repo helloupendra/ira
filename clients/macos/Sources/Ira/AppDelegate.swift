@@ -171,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if hotKey?.register(keyCode: settings.hotKeyCode, modifiers: settings.hotKeyModifiers) != true {
             IraLog.shared.warning("the hotkey is taken by another app")
         }
+        modes?.refreshWords()
     }
 
     var hotKeyText: String {

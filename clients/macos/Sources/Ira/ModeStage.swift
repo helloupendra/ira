@@ -334,28 +334,24 @@ enum AnswerText {
     }
 }
 
-/// The pending action in the conversation, if one waits for the person.
+/// The pending action in the conversation, and the latest question and answer.
 extension Conversation {
-    var waiting: PendingAction? {
+    var waiting: PendingAction? { Conversation.waiting(in: entries) }
+    var lastExchange: (question: String?, answer: Entry?) { Conversation.lastExchange(in: entries) }
+
+    static func waiting(in entries: [Entry]) -> PendingAction? {
         entries.last(where: { $0.action?.status == "pending" })?.action
     }
 
-    /// The latest question and its answer (or what is being heard).
-    var lastExchange: (question: String?, answer: Entry?) {
-        let answer = entries.last(where: { $0.role == .ira })
-        let question: String?
-        if let answer, let index = entries.firstIndex(where: { $0.id == answer.id }) {
-            question = entries[..<index].last(where: { $0.role == .you })?.text
-        } else {
-            question = entries.last(where: { $0.role == .you })?.text
+    /// The latest answer and the question before it; a question asked after the last answer
+    /// is the one on screen, with no answer yet.
+    static func lastExchange(in entries: [Entry]) -> (question: String?, answer: Entry?) {
+        let asked = entries.lastIndex(where: { $0.role == .you })
+        guard let answered = entries.lastIndex(where: { $0.role == .ira }) else {
+            return (asked.map { entries[$0].text }, nil)
         }
-        // A question asked after the last answer is the one on screen, with no answer yet.
-        if let last = entries.last(where: { $0.role == .you }), let answer,
-            let asked = entries.firstIndex(where: { $0.id == last.id }), let answered = entries.firstIndex(where: { $0.id == answer.id }),
-            asked > answered
-        {
-            return (last.text, nil)
-        }
-        return (question, answer)
+        if let asked, asked > answered { return (entries[asked].text, nil) }
+        let question = entries[..<answered].last(where: { $0.role == .you })?.text
+        return (question, entries[answered])
     }
 }
