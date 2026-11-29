@@ -55,15 +55,16 @@ ALIASES: dict[Mode, tuple[str, ...]] = {
         "काम", "वर्क", "ऑफिस", "ऑफ़िस", "आफिस",
     ),
     Mode.SUKOON: (
-        "sukoon", "sukun", "calm", "normal", "shant", "shaant", "whisper", "relax",
-        "सुकून", "सुकुन", "शांत", "नॉर्मल", "नार्मल", "कॉम", "काल्म",
+        "sukoon", "sukun", "sukkun", "sakoon", "calm", "normal", "shant", "shaant",
+        "whisper", "relax",
+        "सुकून", "सुकुन", "सुक्कून", "शांत", "नॉर्मल", "नार्मल", "कॉम", "काल्म",
     ),
 }
 # Names that can only mean a mode, so they switch on their own ("Ira, calm").
 ON_THEIR_OWN = frozenset({
-    "sukoon", "sukun", "calm", "normal", "shant", "shaant", "whisper", "aggressive",
-    "agressive", "aggresive", "halo",
-    "सुकून", "सुकुन", "शांत", "नॉर्मल", "नार्मल", "एग्रेसिव", "अग्रेसिव", "ऐग्रेसिव",
+    "sukoon", "sukun", "sukkun", "sakoon", "calm", "normal", "shant", "shaant", "whisper",
+    "aggressive", "agressive", "aggresive", "halo",
+    "सुकून", "सुकुन", "सुक्कून", "शांत", "नॉर्मल", "नार्मल", "एग्रेसिव", "अग्रेसिव", "ऐग्रेसिव",
 })
 # Words that ask for a switch, with the spellings speech-to-text gives them ("मोडे").
 CUES = frozenset({
@@ -83,6 +84,7 @@ _FILLER = frozenset("""
     karna karte karein karenge kariye kijiye do de dena hai hain he hi tum tu aap
     mere mera meri liye lets let us go get back wapas waapas turn set put i want need
     chahiye mujhe aa aaja aajao wala wale waala waali phir fir ek baar again
+    kro krdo kdo kr krte kre krna krein
     हे ओके प्लीज़ प्लीज अब अभी ज़रा जरा यार भाई जी में मे मैं पे पर से हो जा जाओ चलो
     चलें चलिए करो कर करदो करते करें करेंगे करिए कीजिए दो दे देना है हैं तुम तू आप
     मेरे मेरा मेरी लिए वापस मुझे चाहिए आ आजा आजाओ वाला वाले फिर एक बार इन द

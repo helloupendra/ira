@@ -47,6 +47,7 @@ from ira.modes import (
         ("ऐरा, चलो काम शुरू करते हैं।", Mode.KAAM),
         ("ईरा, एग्रेसिव मोडे", Mode.MARKET),
         ("Era market mode on Karo.", Mode.MARKET),
+        ("Era sukkun mode on kdo.", Mode.SUKOON),
     ],
 )
 def test_a_switch_phrase_names_its_mode(text, mode):
