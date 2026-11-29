@@ -114,23 +114,22 @@ struct ModeLookTests {
     }
 
     @Test func theLatestExchangeAndWhatWaits() {
-        let suite = "in.ira.mac.tests.modes"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let conversation = Conversation(settings: AppSettings(defaults: defaults), secrets: MemorySecretStore())
         let action = PendingAction(id: "a", summary: "Push 3 commits?", tier: 2, status: "pending")
-        conversation.entries = [
+        var entries = [
             Entry(role: .you, text: "first"), Entry(role: .ira, text: "one"),
             Entry(role: .you, text: "second"), Entry(role: .ira, text: "two"),
             Entry(role: .note, text: action.summary, action: action),
         ]
-        #expect(conversation.lastExchange.question == "second" && conversation.lastExchange.answer?.text == "two")
-        #expect(conversation.waiting?.id == "a")
+        let exchange = Conversation.lastExchange(in: entries)
+        #expect(exchange.question == "second" && exchange.answer?.text == "two")
+        #expect(Conversation.waiting(in: entries)?.id == "a")
         // A new question with no answer yet is the one on screen.
-        conversation.entries.append(Entry(role: .you, text: "third"))
-        #expect(conversation.lastExchange.question == "third" && conversation.lastExchange.answer == nil)
-        conversation.entries[4].action?.status = "yes"
-        #expect(conversation.waiting == nil)
+        entries.append(Entry(role: .you, text: "third"))
+        let asked = Conversation.lastExchange(in: entries)
+        #expect(asked.question == "third" && asked.answer == nil)
+        entries[4].action?.status = "yes"
+        #expect(Conversation.waiting(in: entries) == nil)
+        #expect(Conversation.lastExchange(in: []).question == nil)
     }
 
     @Test func signedChangesAreColoured() {
