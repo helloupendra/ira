@@ -137,7 +137,46 @@ still use it from your phone or the web, and Drop keeps arriving. Click Ira
 in the Dock, press Option-Space or click the four bars in the menu bar to
 bring the window back. **Quit Ira** (Cmd-Q, the Dock's menu, or the four
 bars' right-click menu) stops it. The four bars are a shortcut only: a click
-opens the window, and a right-click offers **Open Ira** and **Quit Ira**.
+opens the window, and a right-click offers **Open Ira**, the three
+[modes](#modes-sukoon-kaam-and-market) and **Quit Ira**.
+
+## Modes: Sukoon, Kaam and Market
+
+One Ira in three moods ([the design](../design/modes.md)). A mode changes how
+Ira looks, how it talks and how alerts reach you; never what needs your yes.
+
+- **Sukoon · normal** is a small island near the menu bar: Ira's pearl, what
+  you asked and the answer, large. It comes when there is something to show
+  (Ira hears you, answers, needs your yes, or has an offer or an urgent alert)
+  and goes by itself a few seconds later. Click the pearl to talk, the words
+  to open the window on Chat.
+- **Kaam · work** is a terminal-style window, "ira — kaam": voice, the
+  transcript with an ask line, your devices, the market, the log, what needs
+  your **y**, what runs on this Mac and what is done today. With the ask line
+  not taking the keyboard (press Esc), **y** approves, **n** denies, **d**
+  shows what the action is, **s** twice stops a running task, **l** shows its
+  whole log.
+- **Market · trading** is the dark window with the ring: the conversation and
+  OpenFNO's index prices on the left, what needs your yes and what runs on the
+  right, your devices under the ring.
+
+Switch with **⌃⌥⌘1** (Sukoon), **⌃⌥⌘2** (Kaam) and **⌃⌥⌘3** (Market) from any
+app, the **View** menu, the four bars' right-click menu, the three small shapes
+in each look, or by saying "Ira, kaam shuru", "market mode" or "sukoon". Ira
+always opens in Sukoon. Your other devices follow a switch made here, and this
+Mac follows one made on them. The change is one object: the pearl opens into
+the ring, or combs into five bars, while it travels to its new place; with
+**Reduce motion** on (System Settings → Accessibility → Display), a short
+cross-fade instead.
+
+In Kaam and Market, Option-Space brings their window forward, ready to type.
+Prices are read only while that window is on screen: every 3 seconds while
+the market is open, every minute otherwise. Nothing on these screens is made
+up: a pane with nothing to show is left out. Urgent alerts reach you in every
+mode, and an approval shows in every mode, with the same PIN or Touch ID step
+as Chat. Before the market opens, Ira may offer Market mode (**Haan**, **Abhi
+nahi**, or **Roz khud karo** to have it come on by itself every trading day;
+Settings → Modes turns that off again).
 
 ## Talk to Ira
 
@@ -181,8 +220,9 @@ Ira may use; **This Mac** shows each permission.
 Off until you switch it on in **Settings**. Then the Mac listens for "Hey
 Ira" (or the wake phrase you chose under **Your assistant**) by itself, with
 macOS's speech recognition on this Mac: no sound and no words leave the Mac
-until it hears the phrase. Then the window opens and Ira listens as if you
-had pressed the mic. The four bars in the menu bar show a dot while it listens. It
+until it hears the phrase. Then Ira listens as if you had pressed the mic: on
+the island in Sukoon (or in the window, when it is open), in the window in
+Kaam and Market. The four bars in the menu bar show a dot while it listens. It
 needs the Microphone and Speech Recognition permissions, and English speech
 recognition on the Mac (Siri and Dictation languages, downloaded).
 
@@ -526,6 +566,7 @@ scripts/test.sh              # the tests (Swift Testing)
 scripts/make-app.sh          # dist/Ira.app, dist/Ira-<version>.zip and .dmg
 UNIVERSAL=1 scripts/make-app.sh   # Apple silicon and Intel in one app
 scripts/snapshots.sh <folder>     # the window in PNGs, offscreen, from a throwaway "Ira Test" build
+scripts/snapshots.sh --modes <folder>  # the three modes and every change between them, from sample lines
 scripts/make-signing-identity.sh  # once: keep permissions between your builds
 ```
 
@@ -580,8 +621,9 @@ SDKs make a macro whose plugin ships with Xcode only.
 | `Sources/IraKit/Tools/` | `ToolCatalog` (every tool's JSON Schema, skill and tier) and `Toolbox` (calls and "What I read"); the path policy and its deny list; Spotlight; PDF, Word, RTF and text reading; ScreenCaptureKit and Vision; Contacts; EventKit; Mail, Notes and Messages through fixed AppleScripts that take the model's words only as arguments; apps, the clipboard and Shortcuts; coding tasks and the push guard; the AI sessions' summaries (`AISessions`: transcripts read from their end, `SecretFilter` over every excerpt) |
 | `Sources/IraKit/Voice/`, `Talk/` | `VoiceTransport`: live voice over `/v1/voice/live` ([Real-time voice](../realtime.md), protocol 1) with the device token, or the HTTP API with the same token (tried again on the next mic press); the energy voice detector; sentence splitting |
 | `Sources/Ira/` | the app: its window (a SwiftUI sidebar with Chat, Drop, This Mac and Settings), the menu bar and the four-bar icon, the global hotkey (Carbon, so no Accessibility permission), microphone and speaker on one `AVAudioEngine` with echo cancellation. `IRA_SNAPSHOT=<folder>` draws the window into PNGs without showing it, for docs and reviews; `scripts/snapshots.sh <folder> [pairing link]` does it with a test build ("Ira Test", `in.ira.mac.test`) that asks for no permission and leaves nothing behind (its Keychain item, settings, permissions and LaunchServices entry go after the run), so System Settings never lists a second Ira |
+| `Sources/IraKit/Modes/`, `Sources/Ira/Mode*.swift`, `SukoonIsland`, `KaamLook`, `MarketLook` | the modes: `IraObject` is the approved design's engine.js ported number for number (tested against values engine.js printed, `Fixtures/engine-golden.json`), `ModeMachine` what each switch does (open in Sukoon, PUT by hand, follow the server, leave an old server alone), the market feed's formatting (Indian digit grouping, never "closed"); in the app, `ObjectCanvas` draws the object, `ModeController` plays a change (an overlay carries the object between the island and the window) and reads prices only while a look shows them. `IRA_SNAPSHOT_MODES=<folder>` draws every look and change from sample lines, with no Keychain, pairing or server |
 | `Tests/IraKitTests/` | pairing against a URLProtocol stub, device and live-voice frames against a fake WebSocket, the deny list, a tiny `.docx` fixture, a PDF drawn in the test, tool schemas and deadlines, the browser scripts, the routine readings, taking over the companion, the wake phrase, and the voice detector on synthetic audio. No test opens a network connection |
-| `Tests/IraAppTests/` | the window and menus: the standard menu bar, Cmd-V reaching the Ask field through the Edit menu (with the pasteboard put back after), the four bars' menu holding only Open and Quit, and the pane kept for the next launch |
+| `Tests/IraAppTests/` | the window and menus: the standard menu bar, Cmd-V reaching the Ask field through the Edit menu (with the pasteboard put back after), the four bars' menu (Open, the three modes, Quit), the modes' keys, the pane kept for the next launch; the modes' looks: what leaves and arrives when in a change, where the object travels, the terminal's clock and log |
 
 The tools the app offers (35 with coding tasks set up). A server's welcome
 says how many it takes (40); until one has, the app offers its oldest 30, so an

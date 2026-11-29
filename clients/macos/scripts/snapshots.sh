@@ -7,13 +7,27 @@
 #
 #   scripts/snapshots.sh <folder>                 an unpaired window
 #   scripts/snapshots.sh <folder> <pairing link>  paired with a test server first
+#   scripts/snapshots.sh --modes <folder>         Sukoon, Kaam and Market, and every change
+#                                                 between them, from sample lines: a debug
+#                                                 build, no app bundle, no Keychain, no server
 #
 # The pairing link comes from a throwaway server (POST /v1/me/devices/pairing), never from
 # anyone's own Ira.
 set -eu
 
-[ $# -ge 1 ] || { echo "usage: scripts/snapshots.sh <folder> [pairing link]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: scripts/snapshots.sh <folder> [pairing link] | --modes <folder>" >&2; exit 2; }
 here=$(cd "$(dirname "$0")/.." && pwd)
+
+if [ "$1" = "--modes" ]; then
+  [ $# -ge 2 ] || { echo "usage: scripts/snapshots.sh --modes <folder>" >&2; exit 2; }
+  mkdir -p "$2"
+  out=$(cd "$2" && pwd)
+  cd "$here"
+  swift build >/dev/null
+  IRA_SNAPSHOT_MODES="$out" "$(swift build --show-bin-path)/Ira"
+  exit 0
+fi
+
 out=$1
 link=${2:-}
 test_id=in.ira.mac.test

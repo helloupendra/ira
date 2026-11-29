@@ -41,6 +41,9 @@ struct SettingsView: View {
                     NSApp.appearance = Presence.appearance(look)
                 }
             }
+            if let modes = model.modes {
+                ModesSection(deck: modes.deck, setDaily: modes.setMarketDaily)
+            }
             Section("Open Ira") {
                 HStack {
                     Text("Shortcut")
@@ -288,5 +291,32 @@ struct TrustedAppsRow: View {
                 .foregroundStyle(.secondary)
         }
         .onAppear { Task { await approvals.refresh() } }
+    }
+}
+
+/// Sukoon, Kaam and Market: their keys, and Roz khud karo when the server keeps it.
+struct ModesSection: View {
+    @ObservedObject var deck: ModeDeck
+    let setDaily: (Bool) -> Void
+
+    var body: some View {
+        Section("Modes") {
+            ForEach(IraMode.allCases, id: \.self) { mode in
+                LabeledContent {
+                    Text(ModeKeys.describe(mode)).foregroundStyle(.secondary)
+                } label: {
+                    Label {
+                        Text("\(mode.label) · \(mode.mood)")
+                    } icon: {
+                        ModeGlyph(mode: mode, size: 13).foregroundStyle(Presence.green)
+                    }
+                }
+            }
+            if let daily = deck.marketDaily {
+                Toggle("Market mode by itself at every open (Roz khud karo)", isOn: Binding(get: { daily }, set: { setDaily($0) }))
+            }
+            Text("Ira always opens in Sukoon. Say “Ira, kaam shuru” or “market mode”, or use the keys, from any app.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
