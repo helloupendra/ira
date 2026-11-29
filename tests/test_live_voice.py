@@ -304,3 +304,17 @@ def test_a_proposed_call_is_read_back_with_its_exact_number():
     ]
     action = next(m for m in seen if m["type"] == "action")["action"]
     assert action["tier"] == 2 and "+91 00100 00000" in action["summary"]
+
+
+def test_a_mode_switched_in_a_call_says_so_in_its_done():
+    runtime = runtime_with()
+    client = app(runtime)
+    with client, client.websocket_connect("/v1/voice/live", headers=session(client)) as ws:
+        ws.send_json({"type": "start", "protocol": 1})
+        ws.receive_json()
+        ws.send_json({"type": "text", "text": "Ira, kaam shuru"})
+        switched = until(ws, "done")[-1]
+        ws.send_json({"type": "text", "text": "kal subah 9 baje yaad dilana"})
+        plain = until(ws, "done")[-1]
+    assert switched["text"] == "Kaam mode on." and switched["mode"] == "kaam"
+    assert "mode" not in plain
