@@ -54,6 +54,7 @@ as that owner keeps backups. Ira sends nothing to its developer.
 | Drop: the text, links and files you send to your own devices | the server's data folder; files encrypted at rest with the server's key | 30 days, or until you delete them or your data |
 | Your business profiles: what each is, its people, terms, what Ira may do | the server's database | until you remove them or delete your data |
 | Answers you reported: why, your note, and which answer | the server's database, seen by its owners and admins | until you delete your data |
+| Your feed, for the one account `feed.owner` names: what your own systems sent (a desk's alerts, your GitHub activity), as sent | the server's database, seen by you alone | 30 days (`feed.retention_days`), or until you delete your data |
 
 Ira never keeps:
 
@@ -82,6 +83,9 @@ key.
   what your devices returned: in your conversations, that text shows as
   "private". They cannot see your settings or "What Ira did", and they can
   never switch a skill on for you.
+- **Your feed**, if the server's `feed.owner` is you, is yours alone: other
+  accounts, admins included, get `404` from it, never have its tool, never
+  hear its live events, and see an answer Ira made from it as "private".
 - **Nobody else.** Ira has no telemetry and sends nothing to its authors.
 
 ## What leaves your server, and only if you set it up

@@ -32,6 +32,8 @@ field errors on `422`).
 | `POST /v1/actions/{id}/approve` | `ask`, and being the person who asked (Tier 2 only) |
 | `GET /v1/me/settings`, `GET /v1/me/activity` | `ask` |
 | `GET`, `PUT /v1/me/mode`, `PUT /v1/me/mode/daily`, `GET /v1/me/market` | `ask` |
+| `GET /v1/me/feed`, `GET /v1/me/feed/categories`, `GET /v1/me/feed/sections` | `ask`, and being the account `feed.owner` names (anyone else: `404`) |
+| `POST /v1/feed/ingest` | the feed key (`feed.key_env`), and no person's credential |
 | `PATCH /v1/me/settings` | a session with `ask` |
 | `POST /v1/devices/pair` | nothing (the one-time pairing code) |
 | `GET /v1/downloads`, `GET /v1/downloads/{name}` | nothing: Ira for Mac is open source |
@@ -366,6 +368,29 @@ for anything, and a turn that read it cannot propose an action. After a
 turn has read text others wrote, `drop_send` is refused: only your own
 words in a new message put something in your Drop.
 
+### Your feed
+
+Messages one account's own systems push in (set up under `feed` in `ira.yaml`;
+see [Your feed](personal-assistant.md#your-feed-messages-from-your-own-systems)).
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `POST /v1/feed/ingest` | the sender: `Authorization: Bearer <the feed key>` (`feed.key_env`), nothing else | `FeedIngest`: `category` (Market unless given), `section`, `text` (Telegram-style HTML, kept raw), `ts` (ISO 8601), `id` (the sender's, for retries), `severity` (`info`, `warn`, `high`); fields it does not know are ignored. `202` `FeedAccepted` (`id`, `duplicate: false`); `200` with `duplicate: true` when the `id` came before; `401` a wrong or missing key; `413`, `422`; `429` with `Retry-After` |
+| `GET /v1/me/feed?category=&section=&since=&q=&before=&before_id=&limit=50` | the feed's owner (any credential of theirs with `ask`) | `FeedItemView[]`: `id`, `category`, `section`, `text`, `severity`, `at`, `received_at`, newest first (by `at`, then `id`); paged with `X-Has-More`, `before` and `before_id`; `q`: words the text must contain |
+| `GET /v1/me/feed/categories` | the feed's owner | `FeedCategoryView[]`: each category (Market first) with its `count`, `last_at`, `last_id` and `sections` |
+| `GET /v1/me/feed/sections?category=` | the feed's owner | `FeedSectionView[]`: `category`, `name`, `count`, `last_at`, `last_id` (above the newest you saw: unread) |
+
+Until `feed.owner` names an account that exists, and for every account but that
+one, whatever its role or credential, these answer `404` `{"detail": "Not
+Found"}`. The ingest route checks, in this order, that there is a feed, the
+key (compared in constant time), the rate, then the body, so nobody without the
+key learns what a good body looks like. A new item goes to the owner's web app
+as `event: feed` on `GET /v1/me/events/stream` (`{"type": "feed", "item":
+{...}}`); a `high` one is also an urgent `feed_alert` event (`data.urgency:
+urgent`), which the devices show in every mode. Ira's `feed_read` tool
+(category, section, since, query, limit) is offered to the owner alone, and
+what it returns is marked as data.
+
 ### Approvals
 
 `GET /v1/me/approvals`, `DELETE /v1/me/approvals[/{id}]` and
@@ -421,7 +446,7 @@ The protocol, limits and security are in [Devices](devices.md). The routes:
 | `DELETE /v1/me/devices/{id}` | | `OkResponse`: the token stops working and the device disconnects |
 | `GET /v1/me/skills` | | `SkillView[]`: the skills IRA's clients offer, in words |
 | `GET /v1/me/events?limit=` | | `EventView[]`: your devices' events of the last seven days |
-| `GET /v1/me/events/stream` | | server-sent events, one `EventView` per `data:` line, as they happen; a mode switch as `event: mode`, a Market mode offer as `event: mode_suggestion` |
+| `GET /v1/me/events/stream` | | server-sent events, one `EventView` per `data:` line, as they happen; a mode switch as `event: mode`, a Market mode offer as `event: mode_suggestion`, and for the feed's owner a new feed item as `event: feed` |
 | `GET /v1/me/mode` | | `ModeView`: `mode` (`sukoon`, `kaam`, `market`), `source`, `since`, `until`, `market_daily` |
 | `PUT /v1/me/mode` | `ModeUpdate`: `mode` | `ModeView`; every other device of yours gets a `mode` frame, the web app `event: mode` |
 | `PUT /v1/me/mode/daily` | `ModeDaily`: `market` | `ModeView`; `market_daily` true: Market mode by itself at each open, until the close ("Roz khud karo") |

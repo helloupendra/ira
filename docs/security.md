@@ -186,6 +186,12 @@ on its own it can never change anything.
   never a key or a prompt.
 - On AWS, prefer an instance or task role: SigV4 signing uses botocore's
   default credential chain, so no key needs to exist on disk.
+- **The feed's key** (`feed.key_env`, 24 characters or more, or the server
+  does not start) lets its sender post to `POST /v1/feed/ingest` and nothing
+  else; it is compared in constant time, and no person's credential works
+  there. The feed is one account's (`feed.owner`): every other account gets
+  `404` from its routes, never has its tool or its live events, and sees an
+  answer made from it as private. What it holds reaches the model as data.
 
 ### The web page
 

@@ -8,6 +8,14 @@ Anyone can now run Ira as their own assistant, on their own server or as one
 person on a shared one. Everything below is per person and off until they
 switch it on.
 
+- **Your feed.** One account's own systems (a trading desk, its pager) push
+  messages to `POST /v1/feed/ingest` with a key of their own; the app shows
+  them under Your feed by category and section, live, with unread dots, and
+  Ira reads them with `feed_read` ("aaj kitne trades hue?"). A `high` item is
+  an urgent alert in every mode. The owner's GitHub activity and Actions runs
+  can be read into a GitHub category every few minutes. Only the account
+  `feed.owner` names ever sees any of it: everyone else gets `404`.
+
 - **A new icon: Ira's pearl.** On the web app, Android (with a themed icon),
   iPhone, the Mac and Windows, the icon is now the pearl Ira opens with, lit,
   on ink. `scripts/make_icons.py` draws every size from one master drawing,

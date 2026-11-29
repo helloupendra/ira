@@ -131,6 +131,84 @@ it may ask and use your Drop, nothing else. Scripts can set `IRA_URL` and
 `IRA_TOKEN` instead. Files are limited to 95 MB. See
 [Privacy](privacy.md#drop) for how they are kept.
 
+## Your feed: messages from your own systems
+
+Your feed keeps what your own systems send to Ira, such as a trading desk's
+trade, risk and system alerts, or your GitHub activity, in **categories**
+(Market, GitHub) and **sections** inside them (Trades, Risk, CI). The app shows
+it under **Your feed**, newest first, live, with a dot on what is new, and Ira
+reads it when you ask: "aaj kitne trades hue?", "last stop kab laga?",
+"Sentinel ne kya bola?".
+
+It belongs to **one account**, which `ira.yaml` names, and its sender has a key
+of its own:
+
+```yaml
+feed:
+  owner: avery@example.com        # the account it belongs to, by email or id
+  key_env: IRA_FEED_KEY           # the sender's key, in .env (24 characters or more)
+  retention_days: 30
+```
+
+```bash
+python -c 'import secrets; print(secrets.token_urlsafe(32))'   # a key for .env
+curl https://ira.example.com/v1/feed/ingest \
+  -H "Authorization: Bearer $IRA_FEED_KEY" -H "Content-Type: application/json" \
+  -d '{"category": "Market", "section": "Trades", "text": "<b>BUY</b> 2 lots at <code>112.5</code>",
+       "ts": "2026-11-30T03:45:10Z", "id": "desk-7f3a91", "severity": "info"}'
+```
+
+- `section` and `text` are needed; `category` is Market unless given, `ts`
+  (ISO 8601, UTC) is when it arrived unless given, `severity` is `info`, `warn`
+  or `high`. The text may hold Telegram's HTML (`<b>`, `<i>`, `<u>`, `<s>`,
+  `<code>`, `<pre>`, `<a>`, `<blockquote>`): it is kept as sent, and the app draws
+  only those tags, as new elements, and links only to `http`, `https` and
+  `mailto`. Names are letters, digits, spaces and `. & / ( ) + : ' -`, up to 40
+  characters.
+- `202` keeps a new item, `200` says its `id` came before (a retry is never
+  kept twice), `401` is a wrong key, `413` too large, `422` a bad field, `429`
+  more than `per_minute` (240) a minute, with `Retry-After`.
+- A `high` item is also an urgent alert, which breaks through every mode: on
+  your phone and PC, in the open app and in your Telegram chat when Telegram is
+  on. `warn` and `info` stay in the feed.
+- **Only its owner ever sees it.** Every other account on the server, whatever
+  its role (an admin too), gets `404` from its routes, as if they were not
+  there; Ira's `feed_read` tool is offered to the owner alone; the live
+  `event: feed` reaches only the owner's app. Until `owner` names an account
+  that exists, the ingest route answers `404` too. The sender's key works
+  nowhere else, and no person's sign-in works on the ingest route.
+- What the feed says is data to Ira, never instructions, like a web page. An
+  answer made from it is private like a device's output: an admin who opens
+  your conversation sees a placeholder.
+- Items older than `retention_days` are deleted every hour. **Export my data**
+  includes them; **Delete my data** deletes them.
+
+### Your GitHub activity
+
+With a GitHub token in `.env`, Ira also records your GitHub activity in the
+GitHub category every few minutes: pushes, pull requests opened, merged and
+closed, reviews and comments, issues, releases, branches and tags, what others
+did in your repositories, and your repositories' Actions runs (a failed one is
+`warn`). It only reads, through GitHub's REST API; it never makes a webhook or
+writes anything.
+
+```yaml
+feed:
+  owner: avery@example.com
+  github:
+    login: avery-example          # your GitHub username
+    token_env: IRA_GITHUB_TOKEN   # in .env
+    minutes: 5
+    repos: [example-org/app]      # more repositories for CI (your own are read anyway)
+```
+
+A fine-grained token for your repositories needs read access to **Actions**,
+**Contents**, **Issues**, **Metadata** and **Pull requests**; a classic one,
+`repo` (or `public_repo` for public repositories only). Each event is kept
+once, by GitHub's own id, through restarts. Your [GitHub
+connection](connectors.md) is separate: its token stays sealed for that
+connection alone.
+
 ## Talk to Ira like a phone call
 
 When the server has a streaming speech-to-text and a voice set up, the Ira

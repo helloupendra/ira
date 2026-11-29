@@ -31,6 +31,7 @@ src/ira/
     telegram.py      Bot API client, pairing, the bot loop, device events to chats
     devices.py       pairing, the device WebSocket, your devices and events, downloads
     me.py            your settings, grants, what Ira did, export and delete
+    feed.py          your feed: the sender's ingest (its own key) and its owner's reads
   devices/
     protocol.py      device frames and their limits
     store.py         devices, pairing codes, events (SQLite)
@@ -40,6 +41,8 @@ src/ira/
   web/admin/       the admin console's build (committed; source in admin/ at the repo root)
   assistant.py     the conversation loop: tiers, yes-confirmations, untrusted results
   search.py        web_search (Brave) and news_search (RSS), per person
+  feed.py          your feed: one account's items by category and section; feed_read
+  feedgithub.py    the feed owner's GitHub activity and Actions runs, read every few minutes
   toollog.py       "What Ira did": every tool call, without contents
   usersettings.py  each person's assistant name, wake phrase, languages, web search
   clients.py       where to download Ira for Mac (the latest release)
@@ -125,6 +128,7 @@ One SQLite file (`<data_dir>/ira.db`) holds Ira's own state:
 | `device_events` | what devices announced, 7 days |
 | `tool_log` | "What Ira did": tool, device, tier, outcome, seconds; never contents |
 | `user_settings` | each person's preferences |
+| `feed_items` | the feed's owner's items: category, section, text as sent, severity, time; `retention_days` |
 
 Your tools keep their own data wherever they like; the clinic example uses a
 second SQLite file.
