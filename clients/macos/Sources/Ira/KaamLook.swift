@@ -321,13 +321,14 @@ struct KaamLook: View {
     }
 
     private var log: some View {
-        KaamPane(title: "log", right: "today") {
+        let rows = KaamLook.logRows(deck.log, events: deck.events)
+        let now = Date()
+        return KaamPane(title: "log", right: KaamLook.logTitle(rows.prefix(12), now: now)) {
             VStack(spacing: 3) {
-                let rows = KaamLook.logRows(deck.log, events: deck.events)
                 if rows.isEmpty { Text("—").foregroundStyle(Palette.dim).frame(maxWidth: .infinity, alignment: .leading) }
                 ForEach(rows.prefix(12), id: \.id) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 9) {
-                        Text(KaamLook.time.string(from: row.at)).foregroundStyle(Palette.dim)
+                        Text(KaamLook.stamp(row.at, now: now)).foregroundStyle(Palette.dim)
                         Text(row.text).foregroundStyle(Palette.ink).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 6)
                         Text(row.note).foregroundStyle(Palette.dim).lineLimit(1)
@@ -550,6 +551,24 @@ struct KaamLook: View {
         formatter.dateFormat = "EEE d MMM"
         return formatter
     }()
+
+    static let shortDay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "d MMM"
+        return formatter
+    }()
+
+    /// A log line's time: "20:14" today, "8 nov" before, so an old line never passes for today's.
+    static func stamp(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        calendar.isDate(date, inSameDayAs: now) ? time.string(from: date) : shortDay.string(from: date).lowercased()
+    }
+
+    /// The log's heading: "today" only when every line shown is from today.
+    static func logTitle<Rows: Sequence>(_ rows: Rows, now: Date, calendar: Calendar = .current) -> String
+    where Rows.Element == LogRow {
+        rows.allSatisfy { calendar.isDate($0.at, inSameDayAs: now) } ? "today" : "recent"
+    }
 
     /// "fri 27 nov · 20:14 ist".
     static func clock(_ date: Date, zone: TimeZone = .current) -> String {
