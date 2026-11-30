@@ -812,14 +812,17 @@ const IraPersonal = (() => {
       }
     });
     events.addEventListener("open", dropCatchUp);
-    // A new item in your feed (sent only to the feed's owner).
-    events.addEventListener("feed", (message) => {
-      try {
-        if (typeof IraFeed !== "undefined") IraFeed.pushed(JSON.parse(message.data));
-      } catch {
-        /* not a frame this app knows */
-      }
-    });
+    // Your feed (sent only to the feed's owner): a new item, a read on another client, an
+    // answered high item.
+    for (const [kind, take] of [["feed", "pushed"], ["feed_read", "changed"], ["feed_ack", "changed"]]) {
+      events.addEventListener(kind, (message) => {
+        try {
+          if (typeof IraFeed !== "undefined") IraFeed[take](JSON.parse(message.data));
+        } catch {
+          /* not a frame this app knows */
+        }
+      });
+    }
     // Another device, or the person's own words elsewhere, changed the mode; or Ira offers one.
     for (const [kind, take] of [["mode", "pushed"], ["mode_suggestion", "suggested"]]) {
       events.addEventListener(kind, (message) => {

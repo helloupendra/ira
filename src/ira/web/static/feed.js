@@ -55,18 +55,51 @@ const IraFeed = (() => {
   }
 
   // --- unread marks -------------------------------------------------------------------
+  // The server keeps them (read on one client, read on all) and sends `unread` with the
+  // categories. A server without them leaves `unread` out: then this browser counts alone.
+
+  const marked = (category) => typeof category.unread === "number";
 
   function unread(category, section) {
+    if (marked(category)) return section.unread > 0;
     return section.last_id > (seen[key(category.name, section.name)] || 0);
   }
 
   const anyUnread = (category) => category.sections.some((s) => unread(category, s));
 
   function markSeen(category, sectionName) {
+    if (marked(category)) {
+      const upto = Math.max(0, ...category.sections.filter((s) => !sectionName || s.name === sectionName).map((s) => s.last_id));
+      const wasUnread = category.sections.some((s) => (!sectionName || s.name === sectionName) && s.unread > 0);
+      for (const section of category.sections) if (!sectionName || section.name === sectionName) section.unread = 0;
+      category.unread = category.sections.reduce((sum, s) => sum + s.unread, 0);
+      if (!wasUnread || !upto) return;
+      const json = { category: category.name, upto_id: upto };
+      if (sectionName) json.section = sectionName;
+      api("/v1/me/feed/read", { method: "PUT", json })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((counts) => counts && counted(counts))
+        .catch(() => {});
+      return;
+    }
     for (const section of category.sections) {
       if (!sectionName || section.name === sectionName) seen[key(category.name, section.name)] = section.last_id;
     }
     save(SEEN, seen);
+  }
+
+  // A category's counts from the server: a read, an answer or an item on any client.
+  function counted(counts) {
+    const category = (categories || []).find((c) => c.name === counts.category);
+    if (!category) return false;
+    category.unread = counts.unread;
+    category.high = counts.high;
+    category.urgent = counts.urgent || null;
+    for (const section of category.sections) {
+      const now = counts.sections && counts.sections[section.name];
+      if (now) Object.assign(section, now);
+    }
+    return true;
   }
 
   function showEntries() {
@@ -90,6 +123,7 @@ const IraFeed = (() => {
     }
     if (categories && seen === null) {
       seen = load(SEEN, null);
+      if (seen === null && categories.some(marked)) seen = {};
       if (seen === null) {
         // The first time: what is there already is not news.
         seen = {};
@@ -136,16 +170,50 @@ const IraFeed = (() => {
     const text = node("div", "feed-text");
     IraMarkup.telegram(text, item.text);
     li.append(meta, text);
+    // A high item waits for an answer: reading it is not enough.
+    if (item.severity === "high" && item.acked === false) {
+      li.dataset.waiting = "";
+      const answer = node("button", "btn btn-ghost feed-ack", "Theek hai");
+      answer.type = "button";
+      answer.addEventListener("click", () => ack(item, li, answer));
+      li.append(answer);
+    }
     return li;
   }
 
-  function tab(label, selected, isNew, count, choose) {
+  async function ack(item, li, answer) {
+    answer.disabled = true;
+    try {
+      const response = await api(`/v1/me/feed/${item.id}/ack`, { method: "PUT" });
+      if (!response.ok) throw new Error("not answered");
+      answered(item.id);
+      counted(await response.json());
+      drawTabs();
+      showEntries();
+    } catch {
+      answer.disabled = false;
+    }
+  }
+
+  // An item answered here or on another client: its button goes.
+  function answered(id) {
+    if (!open) return;
+    const item = open.items.find((i) => i.id === id);
+    if (item) item.acked = true;
+    const li = Array.from(open.list.children).find((n) => n.dataset && n.dataset.id === String(id));
+    const button = li && li.querySelector(".feed-ack");
+    if (li) delete li.dataset.waiting;
+    if (button) button.hidden = true;
+  }
+
+  function tab(label, selected, isNew, count, choose, high = 0) {
     const button = node("button", "feed-tab");
     button.type = "button";
     button.setAttribute("role", "tab");
     button.setAttribute("aria-selected", String(selected));
     button.append(node("span", "feed-tab-name", label));
     if (count !== undefined) button.append(node("span", "feed-count", String(count)));
+    if (high > 0) button.append(node("span", "chip feed-severity high feed-high", String(high)));
     const dot = node("span", "feed-dot");
     dot.hidden = !isNew;
     dot.setAttribute("aria-label", "new");
@@ -165,7 +233,7 @@ const IraFeed = (() => {
     cats.setAttribute("role", "tablist");
     cats.setAttribute("aria-label", "Categories");
     for (const each of categories) {
-      cats.append(tab(each.name, each === category, each !== category && anyUnread(each), undefined, () => choose(each.name, "")));
+      cats.append(tab(each.name, each === category, each !== category && anyUnread(each), undefined, () => choose(each.name, ""), each.high || 0));
     }
     const sections = node("div", "feed-tabs feed-sections");
     sections.setAttribute("role", "tablist");
@@ -249,22 +317,28 @@ const IraFeed = (() => {
   function pushed(frame) {
     const item = frame && frame.item;
     if (!item || !categories) return;
+    const server = categories.some(marked) || Boolean(frame.unread);
     let category = categories.find((c) => c.name === item.category);
+    let known = Boolean(category);
     if (!category) {
       category = { name: item.category, count: 0, last_at: 0, last_id: 0, sections: [] };
+      if (server) Object.assign(category, { unread: 0, high: 0, urgent: null });
       categories.push(category);
     }
     let section = category.sections.find((s) => s.name === item.section);
     if (!section) {
+      known = false;
       section = { name: item.section, count: 0, last_at: 0, last_id: 0 };
+      if (server) Object.assign(section, { unread: 0, high: 0 });
       category.sections.push(section);
-      category.sections.sort((a, b) => a.name.localeCompare(b.name));
     }
-    for (const counted of [category, section]) {
-      counted.count += 1;
-      counted.last_at = Math.max(counted.last_at, item.at);
-      counted.last_id = Math.max(counted.last_id, item.id);
+    for (const each of [category, section]) {
+      each.count += 1;
+      each.last_at = Math.max(each.last_at, item.at);
+      each.last_id = Math.max(each.last_id, item.id);
     }
+    if (frame.unread) counted(frame.unread);
+    if (!known) refresh().then(() => open && drawTabs()); // a new name: the server's order
     if (open && !open.root.isConnected) open = null; // the panel closed, or shows another page
     if (open && !view.category) {
       view = { category: item.category, section: "" }; // the first item of an empty feed
@@ -289,6 +363,18 @@ const IraFeed = (() => {
     showEntries();
   }
 
+  // Another client read a category (event: feed_read) or answered a high item (feed_ack).
+  function changed(frame) {
+    if (!frame || !categories) return;
+    if (frame.type === "feed_ack") answered(frame.id);
+    if (!counted(frame)) {
+      refresh().then(() => open && drawTabs());
+      return;
+    }
+    if (open && open.root.isConnected) drawTabs();
+    showEntries();
+  }
+
   function entered() {
     seen = null;
     view = load(VIEW, { category: null, section: "" });
@@ -301,5 +387,5 @@ const IraFeed = (() => {
     showEntries();
   }
 
-  return { entered, left, render, pushed, available: () => Boolean(categories) };
+  return { entered, left, render, pushed, changed, available: () => Boolean(categories) };
 })();

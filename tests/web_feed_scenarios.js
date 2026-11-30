@@ -160,9 +160,10 @@ const ITEMS = [
   { id: 1, category: "Market", section: "Sentinel", text: "All quiet", severity: "warn", at: 10, received_at: 10 },
 ];
 
-function world({ feed = true } = {}) {
+function world({ feed = true, categories = CATEGORIES, items = ITEMS } = {}) {
   const doc = makeDocument();
   const asked = [];
+  const sent = [];
   const stored = {};
   const answer = (status, body, more = "false") => ({
     ok: status < 300,
@@ -178,12 +179,17 @@ function world({ feed = true } = {}) {
       getItem: (k) => (k in stored ? stored[k] : null),
       setItem: (k, v) => (stored[k] = String(v)),
     },
-    api: async (address) => {
+    api: async (address, { method = "GET", json } = {}) => {
       asked.push(address);
+      if (method !== "GET") {
+        sent.push({ method, address, json });
+        const counts = { category: (json && json.category) || "Market", unread: 0, high: 0, urgent: null, sections: { Trades: { unread: 0, high: 0 }, Sentinel: { unread: 0, high: 0 } } };
+        return answer(200, counts);
+      }
       if (!feed) return answer(404, { detail: "Not Found" });
-      if (address === "/v1/me/feed/categories") return answer(200, CATEGORIES);
+      if (address === "/v1/me/feed/categories") return answer(200, categories);
       const query = new URLSearchParams(address.split("?")[1] || "");
-      const rows = ITEMS.filter((i) => (!query.get("category") || i.category === query.get("category")) && (!query.get("section") || i.section === query.get("section")));
+      const rows = items.filter((i) => (!query.get("category") || i.category === query.get("category")) && (!query.get("section") || i.section === query.get("section")));
       return answer(200, rows);
     },
   };
@@ -192,7 +198,7 @@ function world({ feed = true } = {}) {
   load("feed.js", sandbox);
   const feedApi = vm.runInContext("IraFeed", sandbox);
   const settle = () => new Promise((resolve) => setImmediate(resolve));
-  return { doc, asked, stored, feed: feedApi, settle };
+  return { doc, asked, sent, stored, feed: feedApi, settle };
 }
 
 const tabs = (root, which) => root.all((n) => n.classList.contains(which))[0].children.map((t) => ({
@@ -251,6 +257,50 @@ const shown = (root) => root.all((n) => n.classList.contains("feed-item")).map((
   // Signed out: the entries go.
   w.feed.left();
   assert.deepStrictEqual(w.doc.entries.map((b) => b.hidden), [true, true]);
+
+  // A server that keeps the read marks: its counts are used, opening reads on the server,
+  // and a high item waits for "Theek hai".
+  {
+    const marked = [
+      { name: "Market", count: 2, last_at: 20, last_id: 2, unread: 2, high: 1, urgent: { id: 1, at: 10, section: "Sentinel", title: "Down" }, conversation_id: "feed-market", sections: [
+        { name: "Trades", count: 1, last_at: 20, last_id: 2, unread: 1, high: 0 },
+        { name: "Sentinel", count: 1, last_at: 10, last_id: 1, unread: 1, high: 1 },
+      ] },
+      { name: "GitHub", count: 1, last_at: 5, last_id: 3, unread: 1, high: 0, urgent: null, conversation_id: "feed-github", sections: [{ name: "CI", count: 1, last_at: 5, last_id: 3, unread: 1, high: 0 }] },
+    ];
+    const items = [
+      { id: 2, category: "Market", section: "Trades", title: "BUY", body: "", text: "BUY", severity: "info", acked: false, at: 20, received_at: 20 },
+      { id: 1, category: "Market", section: "Sentinel", title: "Down", body: "", text: "<b>Down</b>", severity: "high", acked: false, at: 10, received_at: 10 },
+    ];
+    const s = world({ categories: marked, items });
+    s.feed.entered();
+    await s.settle();
+    assert.ok(s.doc.entries.every((b) => b.classList.contains("has-new"))); // the server says unread, first time too
+    const page = s.doc.createElement("div");
+    s.doc.body.append(page);
+    await s.feed.render(page);
+    await s.settle();
+    const root2 = page.children[0];
+    const plain = (value) => JSON.parse(JSON.stringify(value)); // across the sandbox's realm
+    assert.deepStrictEqual(plain(s.sent[0]), { method: "PUT", address: "/v1/me/feed/read", json: { category: "Market", upto_id: 2 } });
+    const highChip = tabs(root2, "feed-categories")[0];
+    assert.ok(highChip);
+    assert.ok(root2.all((n) => n.classList.contains("feed-high")).length >= 1);
+    const answerButton = root2.all((n) => n.classList.contains("feed-ack"))[0];
+    assert.ok(answerButton && !answerButton.hidden);
+    await answerButton.handlers.click();
+    await s.settle();
+    assert.deepStrictEqual(plain(s.sent[1]), { method: "PUT", address: "/v1/me/feed/1/ack" });
+    assert.ok(answerButton.hidden);
+    // Read on another client: the GitHub dot goes here too.
+    s.feed.changed({ type: "feed_read", category: "GitHub", unread: 0, high: 0, urgent: null, sections: { CI: { unread: 0, high: 0 } } });
+    assert.ok(!tabs(root2, "feed-categories").find((t) => t.name === "GitHub").dot);
+    assert.ok(s.doc.entries.every((b) => !b.classList.contains("has-new")));
+    // A live item on screen comes with the server's counts and is read at once.
+    s.feed.pushed({ type: "feed", deliver: "now", unread: { category: "Market", unread: 1, high: 0, urgent: null, sections: { Trades: { unread: 1, high: 0 } } }, item: { id: 9, category: "Market", section: "Trades", title: "SELL", body: "", text: "SELL", severity: "info", acked: false, at: 30, received_at: 30 } });
+    assert.deepStrictEqual(shown(root2), ["9", "2", "1"]);
+    assert.deepStrictEqual(plain(s.sent[2].json), { category: "Market", upto_id: 9 });
+  }
   console.log("feed scenarios: ok");
 })().catch((error) => {
   console.error(error);

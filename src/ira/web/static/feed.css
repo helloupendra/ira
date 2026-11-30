@@ -86,3 +86,7 @@
 .feed-empty[hidden],
 .feed-more[hidden] { display: none; }
 .panel-body .feed-more { justify-self: center; }
+.feed-item[data-waiting] { box-shadow: 0 0 0 1px var(--danger-soft); }
+.feed-ack { justify-self: start; min-height: 32px; padding: 0 var(--s-4); font-size: var(--text-s); }
+.feed-ack[hidden] { display: none; }
+.feed-tab .feed-high { padding: 0 6px; line-height: 1.5; }
