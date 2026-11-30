@@ -168,20 +168,20 @@ public sealed class DeviceConnection(
 
             // A connection that held for a minute was healthy: start the next wait small again.
             if (_welcomedAt > tried && DateTime.UtcNow - _welcomedAt > StableAfter) delay = FirstDelay;
-            bool skip;
-            lock (_gate)
-            {
-                skip = _nudged;
-                _nudged = false;
-            }
-            var wait = skip ? TimeSpan.Zero : delay + TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * Jitter.TotalMilliseconds);
-            StateChanged?.Invoke(ConnectionState.Waiting, $"{reason}; trying again in {wait.TotalSeconds:0} s");
-
-            var nudged = skip;
+            var nudged = false;
             var stopping = false;
             using (var pause = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
-                lock (_gate) _pause = pause;
+                // One step under the lock: a nudge before it is the flag, one after it cancels
+                // this wait, and none falls between the two.
+                lock (_gate)
+                {
+                    nudged = _nudged;
+                    _nudged = false;
+                    _pause = pause;
+                }
+                var wait = nudged ? TimeSpan.Zero : delay + TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * Jitter.TotalMilliseconds);
+                StateChanged?.Invoke(ConnectionState.Waiting, $"{reason}; trying again in {wait.TotalSeconds:0} s");
                 try
                 {
                     if (wait > TimeSpan.Zero) await Task.Delay(wait, pause.Token);
