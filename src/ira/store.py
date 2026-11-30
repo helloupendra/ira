@@ -448,10 +448,21 @@ CREATE TABLE IF NOT EXISTS feed_items (
     at          REAL NOT NULL,
     received_at REAL NOT NULL,
     key         TEXT,
+    acked_at    REAL, -- a high item, answered ("Theek hai") on one of the person's clients
     UNIQUE (user_id, key)
 );
 CREATE INDEX IF NOT EXISTS feed_items_user ON feed_items (user_id, at);
 CREATE INDEX IF NOT EXISTS feed_items_at ON feed_items (at);
+
+-- How far the feed's owner has read: a category (section '') or one of its sections, up to
+-- an item id. Kept on the server, so reading on one client clears the count on all.
+CREATE TABLE IF NOT EXISTS feed_reads (
+    user_id  INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    section  TEXT NOT NULL DEFAULT '',
+    upto_id  INTEGER NOT NULL,
+    PRIMARY KEY (user_id, category, section)
+);
 
 CREATE TABLE IF NOT EXISTS pairing_codes (
     code_hash  TEXT PRIMARY KEY,
@@ -510,6 +521,7 @@ class Store:
         ("device_pairings", "uses_left", "INTEGER"),
         ("calls", "request", "TEXT"),
         ("calls", "cached_tokens", "INTEGER NOT NULL DEFAULT 0"),
+        ("feed_items", "acked_at", "REAL"),
     )
 
     def _add_missing_columns(self) -> None:

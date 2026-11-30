@@ -469,7 +469,8 @@ def clear_my_events(
     "/v1/me/events/stream",
     summary="Your devices' events as server-sent events, as they happen; Drop changes as "
     "`event: drop`, mode switches as `event: mode`, offers as `event: mode_suggestion` and, "
-    "for the feed's owner, new feed items as `event: feed`",
+    "for the feed's owner, new feed items as `event: feed`, read marks as `event: feed_read` "
+    "and answered high items as `event: feed_ack`",
     response_class=StreamingResponse,
     responses={200: {"content": {"text/event-stream": {"schema": {"type": "object"}}}}},
 )
@@ -511,10 +512,11 @@ async def my_event_stream(
                         frame = json.dumps(row["drop"], ensure_ascii=False)
                         yield f"event: drop\ndata: {frame}\n\n"
                     continue
-                if "feed" in row:  # queued for the feed's owner only, and asked again here
+                feed_kind = next((k for k in ("feed", "feed_read", "feed_ack") if k in row), None)
+                if feed_kind is not None:  # queued for the feed's owner only; asked again here
                     if runtime.feed is not None and runtime.feed.is_owner(current.user.id):
-                        frame = json.dumps(row["feed"], ensure_ascii=False)
-                        yield f"event: feed\ndata: {frame}\n\n"
+                        frame = json.dumps(row[feed_kind], ensure_ascii=False)
+                        yield f"event: {feed_kind}\ndata: {frame}\n\n"
                     continue
                 data = EventView(**row).model_dump(mode="json")
                 yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"

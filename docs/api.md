@@ -32,7 +32,7 @@ field errors on `422`).
 | `POST /v1/actions/{id}/approve` | `ask`, and being the person who asked (Tier 2 only) |
 | `GET /v1/me/settings`, `GET /v1/me/activity` | `ask` |
 | `GET`, `PUT /v1/me/mode`, `PUT /v1/me/mode/daily`, `GET /v1/me/market` | `ask` |
-| `GET /v1/me/feed`, `GET /v1/me/feed/categories`, `GET /v1/me/feed/sections` | `ask`, and being the account `feed.owner` names (anyone else: `404`) |
+| `GET /v1/me/feed`, `GET /v1/me/feed/categories`, `GET /v1/me/feed/sections`, `PUT /v1/me/feed/read`, `PUT /v1/me/feed/{id}/ack` | `ask`, and being the account `feed.owner` names (anyone else: `404`) |
 | `POST /v1/feed/ingest` | the feed key (`feed.key_env`), and no person's credential |
 | `PATCH /v1/me/settings` | a session with `ask` |
 | `POST /v1/devices/pair` | nothing (the one-time pairing code) |
@@ -376,20 +376,36 @@ see [Your feed](personal-assistant.md#your-feed-messages-from-your-own-systems))
 | Route | Who | Does |
 | --- | --- | --- |
 | `POST /v1/feed/ingest` | the sender: `Authorization: Bearer <the feed key>` (`feed.key_env`), nothing else | `FeedIngest`: `category` (Market unless given), `section`, `text` (Telegram-style HTML, kept raw), `ts` (ISO 8601), `id` (the sender's, for retries), `severity` (`info`, `warn`, `high`); fields it does not know are ignored. `202` `FeedAccepted` (`id`, `duplicate: false`); `200` with `duplicate: true` when the `id` came before; `401` a wrong or missing key; `413`, `422`; `429` with `Retry-After` |
-| `GET /v1/me/feed?category=&section=&since=&q=&before=&before_id=&limit=50` | the feed's owner (any credential of theirs with `ask`) | `FeedItemView[]`: `id`, `category`, `section`, `text`, `severity`, `at`, `received_at`, newest first (by `at`, then `id`); paged with `X-Has-More`, `before` and `before_id`; `q`: words the text must contain |
-| `GET /v1/me/feed/categories` | the feed's owner | `FeedCategoryView[]`: each category (Market first) with its `count`, `last_at`, `last_id` and `sections` |
+| `GET /v1/me/feed?category=&section=&since=&q=&before=&before_id=&limit=50` | the feed's owner (any credential of theirs with `ask`) | `FeedItemView[]`: `id`, `category`, `section`, `title` and `body` (made once on the server: plain, a leading emoji dropped, 120 and 600 characters at most), `text` (as sent), `severity`, `acked`, `at`, `received_at`, newest first (by `at`, then `id`); paged with `X-Has-More`, `before` and `before_id`; `q`: words the text must contain |
+| `GET /v1/me/feed/categories` | the feed's owner | `FeedCategoryView[]`, in a fixed order (Market, then GitHub, then the rest by name; Market's sections Trades, Risk, System, Sentinel, ...): `count`, `last_at`, `last_id`, `unread` (past the read marks kept on the server), `high` (high items not yet answered), `urgent` (the oldest of those: `id`, `at`, `section`, `title`, or null), `conversation_id` (the category's own conversation) and `sections`, each with the same counts |
+| `PUT /v1/me/feed/read` | the feed's owner | `FeedReadRequest`: `category`, `section` (optional), `upto_id`. The mark only moves forward. Returns `FeedCounts` (`category`, `unread`, `high`, `urgent`, `sections`), and every client of theirs hears it: `event: feed_read` on the web stream, a `{"type": "feed_read", ...}` frame on the devices' WebSocket |
+| `PUT /v1/me/feed/{id}/ack` | the feed's owner | answers a high item ("Theek hai"): it stops counting in `high`; reading never does. `FeedCounts`; `event: feed_ack` and a `{"type": "feed_ack", "id": ...}` frame to every client; `404` for an item that is not theirs |
 | `GET /v1/me/feed/sections?category=` | the feed's owner | `FeedSectionView[]`: `category`, `name`, `count`, `last_at`, `last_id` (above the newest you saw: unread) |
 
 Until `feed.owner` names an account that exists, and for every account but that
 one, whatever its role or credential, these answer `404` `{"detail": "Not
 Found"}`. The ingest route checks, in this order, that there is a feed, the
 key (compared in constant time), the rate, then the body, so nobody without the
-key learns what a good body looks like. A new item goes to the owner's web app
-as `event: feed` on `GET /v1/me/events/stream` (`{"type": "feed", "item":
-{...}}`); a `high` one is also an urgent `feed_alert` event (`data.urgency:
-urgent`), which the devices show in every mode. Ira's `feed_read` tool
-(category, section, since, query, limit) is offered to the owner alone, and
-what it returns is marked as data.
+key learns what a good body looks like.
+
+A new item goes to every client of the owner at once: `event: feed` on `GET
+/v1/me/events/stream` and the same frame on each device's WebSocket, `{"type":
+"feed", "item": {...}, "deliver": "now" | "batch" | "quiet", "unread": FeedCounts}`.
+`deliver` comes from the person's mode, decided here so no client keeps the
+table: Market items are `now` in Market mode, `batch` in Kaam and `quiet` in
+Sukoon; GitHub items `now` in Kaam and `quiet` otherwise; any other category
+`quiet`; and a `high` item `now` in every mode. A `high` one is also an urgent
+`feed_alert` event (`data.urgency: urgent`), which the devices show in every
+mode.
+
+`POST /v1/ask` and `/v1/ask/stream` take `category` (and `section`) when asked
+from inside a category, by the feed's owner only (anyone else: `404`). Ira is
+told which category is on screen and answers from it, in the category's own
+conversation (`feed-market`, the categories' `conversation_id`), which `GET
+/v1/conversations` leaves out of Chat's list. The answer (`AskResponse`, and
+the stream's `done`) carries `cites`: the ids of the items `feed_read` gave it,
+up to 8, or null. Ira's `feed_read` tool (category, section, since, query,
+limit) is offered to the owner alone, and what it returns is marked as data.
 
 ### Approvals
 

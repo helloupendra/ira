@@ -178,6 +178,24 @@ def delivery(mode: Mode, urgency: str) -> str:
     return NOW if urgency == "normal" else QUIET
 
 
+# How a feed item arrives (the categories contract, B4), decided here once for every client:
+# the category each mode keeps live comes at once, the rest by count only; Kaam batches
+# Market. A high item comes now in every mode, and a category no mode keeps is quiet.
+FEED_DELIVERY: dict[Mode, dict[str, str]] = {
+    Mode.SUKOON: {"Market": QUIET, "GitHub": QUIET},
+    Mode.KAAM: {"Market": BATCH, "GitHub": NOW},
+    Mode.MARKET: {"Market": NOW, "GitHub": QUIET},
+}
+
+
+def feed_delivery(mode: Mode, category: str, severity: str) -> str:
+    """now, batch or quiet, for one feed item in this mode."""
+    if severity == "high":
+        return NOW
+    kept = {name.lower(): how for name, how in FEED_DELIVERY[mode].items()}
+    return kept.get(category.lower(), QUIET)
+
+
 @dataclass(frozen=True)
 class ModeState:
     mode: Mode = DEFAULT_MODE

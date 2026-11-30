@@ -11,12 +11,15 @@ as plain text inside a data wrapper, since whoever wrote it is not the person as
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import hmac
 import html
 import re
 import time
+import unicodedata
 from collections import deque
 from collections.abc import Callable
+from contextvars import ContextVar
 from typing import Any
 
 from ira.accounts import Accounts
@@ -99,16 +102,96 @@ def plain_text(text: str) -> str:
     return "\n".join(lines).strip()
 
 
+TITLE_CHARS = 120
+BODY_CHARS = 600
+_WORDS = re.compile(r"\w")
+
+
+def _symbol(char: str) -> bool:
+    """An emoji's parts: the picture, its variation selector, a joiner, a skin tone."""
+    return unicodedata.category(char) in ("So", "Sk", "Cf", "Mn") or char == "️"
+
+
+def title_body(text: str) -> tuple[str, str]:
+    """One line of title and a short body, made once here for every client: tags and one
+    leading emoji go; the title is the first line with words in it, the body the lines
+    after it, plain, with their line breaks."""
+    lines = plain_text(text).split("\n")
+    at = next((n for n, line in enumerate(lines) if _WORDS.search(line)), None)
+    if at is None:
+        return "", ""
+    title = lines[at].strip()
+    start = 0
+    while start < len(title) and _symbol(title[start]):
+        start += 1
+    title = title[start:].strip() or title
+    if len(title) > TITLE_CHARS:
+        title = title[: TITLE_CHARS - 1] + "…"
+    body = "\n".join(line.strip() for line in lines[at + 1 :]).strip()
+    body = re.sub(r"\n{3,}", "\n\n", body)
+    if len(body) > BODY_CHARS:
+        body = body[: BODY_CHARS - 1] + "…"
+    return title, body
+
+
 def _item(row: Any) -> dict[str, Any]:
+    title, body = title_body(row["text"])
     return {
         "id": row["id"],
         "category": row["category"],
         "section": row["section"],
+        "title": title,
+        "body": body,
         "text": row["text"],
         "severity": row["severity"],
+        "acked": row["acked_at"] is not None,
         "at": row["at"],
         "received_at": row["received_at"],
     }
+
+
+def conversation_for(category: str) -> str:
+    """The one standing conversation of a category, as the client's conversation_id:
+    "feed-market"; a name in another script gets a short hash."""
+    slug = re.sub(r"[^a-z0-9]+", "-", category.lower()).strip("-")[:40]
+    if not slug:
+        slug = hashlib.sha256(category.encode()).hexdigest()[:12]
+    return f"feed-{slug}"
+
+
+# What a turn has on screen and which items it read, for the ask routes: a category the
+# person is looking at (it joins the prompt), and the ids feed_read returned (the answer's
+# cites). Set by the route around one turn; the tool and the prompt read them.
+ON_SCREEN: ContextVar[tuple[str, str | None] | None] = ContextVar("feed_on_screen", default=None)
+CITED: ContextVar[list[int] | None] = ContextVar("feed_cited", default=None)
+MAX_CITES = 8
+
+
+# A fixed order, so a tab or a chip is always in the same place; names not listed follow,
+# by name.
+CATEGORY_ORDER = (DEFAULT_CATEGORY, "GitHub")
+SECTION_ORDER: dict[str, tuple[str, ...]] = {
+    DEFAULT_CATEGORY: (
+        "Trades",
+        "Risk",
+        "System",
+        "Sentinel",
+        "Patterns",
+        "Indicators",
+        "Levels",
+        "Compliance",
+        "Briefs",
+        "Pager",
+        "AI Trader",
+    ),  # fmt: skip
+    "GitHub": ("Pull requests", "CI", "Pushes", "Issues", "Releases", "Other"),
+}
+
+
+def _placed(name: str, order: tuple[str, ...]) -> tuple[int, str]:
+    folded = [n.lower() for n in order]
+    lower = name.lower()
+    return (folded.index(lower), "") if lower in folded else (len(order), lower)
 
 
 class Window:
@@ -298,21 +381,109 @@ class Feed:
         )
         return [dict(r) for r in rows]
 
-    def categories(self, user_id: int) -> list[dict[str, Any]]:
-        """The categories, Market first, each with its sections."""
+    def categories(self, user_id: int, category: str | None = None) -> list[dict[str, Any]]:
+        """The categories in a fixed order, each with its sections; their counts, what is
+        unread (by the marks kept here) and the high items not yet answered."""
+        where, params = "i.user_id = ?", [user_id]
+        if category:
+            where += " AND i.category = ? COLLATE NOCASE"
+            params.append(" ".join(category.split()))
+        rows = self.store.query(
+            "SELECT i.category, i.section, COUNT(*) AS count, MAX(i.at) AS last_at, "
+            "MAX(i.id) AS last_id, "
+            "SUM(i.id > MAX(COALESCE(rc.upto_id, 0), COALESCE(rs.upto_id, 0))) AS unread, "
+            "SUM(i.severity = 'high' AND i.acked_at IS NULL) AS high "
+            "FROM feed_items i "
+            "LEFT JOIN feed_reads rc ON rc.user_id = i.user_id AND rc.category = i.category "
+            "AND rc.section = '' "
+            "LEFT JOIN feed_reads rs ON rs.user_id = i.user_id AND rs.category = i.category "
+            "AND rs.section = i.section "
+            f"WHERE {where} GROUP BY i.category, i.section",
+            params,
+        )
         out: dict[str, dict[str, Any]] = {}
-        for row in self.sections(user_id):
-            category = out.setdefault(
+        for row in rows:
+            entry = out.setdefault(
                 row["category"],
-                {"name": row["category"], "count": 0, "last_at": 0.0, "last_id": 0, "sections": []},
+                {
+                    "name": row["category"],
+                    "count": 0,
+                    "last_at": 0.0,
+                    "last_id": 0,
+                    "unread": 0,
+                    "high": 0,
+                    "urgent": None,
+                    "conversation_id": conversation_for(row["category"]),
+                    "sections": [],
+                },
             )
-            category["count"] += row["count"]
-            category["last_at"] = max(category["last_at"], row["last_at"])
-            category["last_id"] = max(category["last_id"], row["last_id"])
-            category["sections"].append(
-                {k: row[k] for k in ("count", "last_at", "last_id")} | {"name": row["section"]}
+            for key in ("count", "unread", "high"):
+                entry[key] += row[key]
+            entry["last_at"] = max(entry["last_at"], row["last_at"])
+            entry["last_id"] = max(entry["last_id"], row["last_id"])
+            entry["sections"].append(
+                {k: row[k] for k in ("count", "last_at", "last_id", "unread", "high")}
+                | {"name": row["section"]}
             )
-        return sorted(out.values(), key=lambda c: (c["name"] != DEFAULT_CATEGORY, c["name"]))
+        for row in self.store.query(  # the oldest high item not yet answered, per category
+            "SELECT * FROM feed_items WHERE user_id = ? AND severity = 'high' "
+            "AND acked_at IS NULL ORDER BY at, id",
+            (user_id,),
+        ):
+            entry = out.get(row["category"])
+            if entry is not None and entry["urgent"] is None:
+                item = _item(row)
+                entry["urgent"] = {k: item[k] for k in ("id", "at", "section", "title")}
+        for entry in out.values():
+            order = SECTION_ORDER.get(entry["name"], ())
+            entry["sections"].sort(key=lambda s: _placed(s["name"], order))
+        return sorted(out.values(), key=lambda c: _placed(c["name"], CATEGORY_ORDER))
+
+    def counts(self, user_id: int, category: str) -> dict[str, Any]:
+        """One category's counts, as the live frames carry them."""
+        found = self.categories(user_id, category)
+        entry = found[0] if found else {"name": category, "unread": 0, "high": 0, "urgent": None}
+        return {
+            "category": entry["name"],
+            "unread": entry["unread"],
+            "high": entry["high"],
+            "urgent": entry["urgent"],
+            "sections": {
+                s["name"]: {"unread": s["unread"], "high": s["high"]}
+                for s in entry.get("sections", [])
+            },
+        }
+
+    def mark_read(
+        self, user_id: int, category: str, upto_id: int, section: str | None = None
+    ) -> str:
+        """The person has read a category (or one of its sections) up to an item. A mark only
+        moves forward. Returns the category's name as kept."""
+        category = self._spelling(user_id, "category", clean_name(category, "category"))
+        section = (
+            self._spelling(user_id, "section", clean_name(section, "section"), category)
+            if section
+            else ""
+        )
+        self.store.execute(
+            "INSERT INTO feed_reads (user_id, category, section, upto_id) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (user_id, category, section) "
+            "DO UPDATE SET upto_id = MAX(upto_id, excluded.upto_id)",
+            (user_id, category, section, int(upto_id)),
+        )
+        return category
+
+    def ack(self, user_id: int, item_id: int) -> dict[str, Any] | None:
+        """A high item answered ("Theek hai"): it no longer counts as high. None when the
+        item is not this person's."""
+        self.store.execute(
+            "UPDATE feed_items SET acked_at = ? WHERE id = ? AND user_id = ? AND acked_at IS NULL",
+            (self.clock(), item_id, user_id),
+        )
+        row = self.store.one(
+            "SELECT * FROM feed_items WHERE id = ? AND user_id = ?", (item_id, user_id)
+        )
+        return _item(row) if row is not None else None
 
     def clean(self, now: float | None = None) -> int:
         return clean(self.store, self.keep_days, self.clock() if now is None else now)
@@ -330,6 +501,7 @@ def export(store: Store, user_id: int) -> list[dict[str, Any]]:
 
 
 def delete_user(store: Store, user_id: int) -> int:
+    store.execute("DELETE FROM feed_reads WHERE user_id = ?", (user_id,))
     return store.execute("DELETE FROM feed_items WHERE user_id = ?", (user_id,)).rowcount
 
 
@@ -440,6 +612,7 @@ def read_for_model(
             text = text[:MODEL_TEXT_CHARS] + " …"
         items.append(
             {
+                "id": row["id"],
                 "category": row["category"],
                 "section": row["section"],
                 "severity": row["severity"],

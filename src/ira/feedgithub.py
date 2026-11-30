@@ -77,11 +77,6 @@ def _words(text: Any, limit: int = WORDS) -> str:
     return words if len(words) <= limit else words[: limit - 1] + "…"
 
 
-def _numbered(thing: dict[str, Any]) -> str:
-    """A pull request or an issue: "#12 Fix the build", escaped."""
-    return f"#{_e(thing.get('number'))} {_e(_first_line(thing.get('title')))}"
-
-
 def _time(value: Any) -> float | None:
     if not isinstance(value, str) or not value:
         return None
@@ -91,6 +86,12 @@ def _time(value: Any) -> float | None:
         return None
 
 
+def _head(repo: str, where: str, what: str) -> str:
+    """An item's first line, which becomes its title: repository · branch or #number · what
+    happened. ``where`` and ``what`` come escaped (they may hold a link)."""
+    return " · ".join(part for part in (f"<b>{_e(repo)}</b>", where, what) if part)
+
+
 def event_item(event: dict[str, Any], login: str) -> dict[str, Any] | None:
     """One GitHub event as a feed item ({section, text, severity, key}), or None for one
     that says nothing worth keeping (a label added, a commit pushed to a pull request)."""
@@ -98,23 +99,22 @@ def event_item(event: dict[str, Any], login: str) -> dict[str, Any] | None:
     payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
     repo = (event.get("repo") or {}).get("name") or "a repository"
     actor = (event.get("actor") or {}).get("login") or "someone"
-    who = "" if actor.lower() == login.lower() else f"{_e(actor)} "
-    where = f"<b>{_e(repo)}</b>"
-    section, text = "Other", ""
+    by = "" if actor.lower() == login.lower() else f" by {_e(actor)}"
+    section, lines = "Other", []
     if kind == "PushEvent":
         section = "Pushes"
         branch = str(payload.get("ref") or "").removeprefix("refs/heads/")
         commits = [c for c in payload.get("commits") or [] if isinstance(c, dict)]
         count = payload.get("size") if isinstance(payload.get("size"), int) else len(commits)
-        many = f"{count} commit{'s' if count != 1 else ''} " if count else ""
-        text = f"{where}: {who}pushed {many}to <code>{_e(branch)}</code>"
+        many = f" {count} commit{'s' if count != 1 else ''}" if count else ""
+        lines.append(_head(repo, f"<code>{_e(branch)}</code>", f"pushed{many}{by}"))
         for commit in commits[-3:]:
             sha = str(commit.get("sha") or "")[:7]
-            text += f"\n<code>{_e(sha)}</code> {_e(_first_line(commit.get('message')))}"
+            lines.append(f"<code>{_e(sha)}</code> {_e(_first_line(commit.get('message')))}")
         before, head = str(payload.get("before") or ""), str(payload.get("head") or "")
         if before and head and repo != "a repository":
             url = f"https://github.com/{repo}/compare/{before[:12]}...{head[:12]}"
-            text += f"\n{_link(url, 'See the changes')}"
+            lines.append(_link(url, "See the changes"))
     elif kind == "PullRequestEvent":
         action = payload.get("action")
         if action not in PR_ACTIONS:
@@ -122,31 +122,32 @@ def event_item(event: dict[str, Any], login: str) -> dict[str, Any] | None:
         pr = payload.get("pull_request") or {}
         verb = "merged" if action == "closed" and pr.get("merged") else action.replace("_", " ")
         if action == "ready_for_review":
-            verb = "marked ready for review"
-        title = _link(pr.get("html_url"), _numbered(pr))
-        section, text = "Pull requests", f"{where}: {who}{verb} pull request {title}"
+            verb = "ready for review"
+        section = "Pull requests"
+        lines.append(_head(repo, f"#{_e(pr.get('number'))}", f"pull request {verb}{by}"))
+        lines.append(_link(pr.get("html_url"), _e(_first_line(pr.get("title")))))
     elif kind in ("PullRequestReviewEvent", "PullRequestReviewCommentEvent"):
         pr = payload.get("pull_request") or {}
-        target = _numbered(pr)
         if kind == "PullRequestReviewEvent":
             review = payload.get("review") or {}
             state = REVIEW_WORDS.get(str(review.get("state") or "").lower(), "reviewed")
-            text = f"{where}: {who}reviewed {_link(review.get('html_url'), target)}: {state}"
-            body = review.get("body")
+            what, url, body = f"review{by}: {state}", review.get("html_url"), review.get("body")
         else:
             comment = payload.get("comment") or {}
-            text = f"{where}: {who}commented on {_link(comment.get('html_url'), target)}"
-            body = comment.get("body")
-        if body:
-            text += f"\n{_e(_words(body))}"
+            what, url, body = f"review comment{by}", comment.get("html_url"), comment.get("body")
         section = "Pull requests"
+        lines.append(_head(repo, f"#{_e(pr.get('number'))}", what))
+        lines.append(_link(url, _e(_first_line(pr.get("title")))))
+        if body:
+            lines.append(_e(_words(body)))
     elif kind == "IssuesEvent":
         action = payload.get("action")
         if action not in ISSUE_ACTIONS:
             return None
         issue = payload.get("issue") or {}
-        title = _link(issue.get("html_url"), _numbered(issue))
-        section, text = "Issues", f"{where}: {who}{action} issue {title}"
+        section = "Issues"
+        lines.append(_head(repo, f"#{_e(issue.get('number'))}", f"issue {action}{by}"))
+        lines.append(_link(issue.get("html_url"), _e(_first_line(issue.get("title")))))
     elif kind == "IssueCommentEvent":
         if payload.get("action") != "created":
             return None
@@ -154,59 +155,77 @@ def event_item(event: dict[str, Any], login: str) -> dict[str, Any] | None:
         comment = payload.get("comment") or {}
         # GitHub gives an issue that is a pull request a pull_request key.
         section = "Pull requests" if issue.get("pull_request") is not None else "Issues"
-        text = f"{where}: {who}commented on {_link(comment.get('html_url'), _numbered(issue))}"
+        lines.append(_head(repo, f"#{_e(issue.get('number'))}", f"comment{by}"))
+        lines.append(_link(comment.get("html_url"), _e(_first_line(issue.get("title")))))
         if comment.get("body"):
-            text += f"\n{_e(_words(comment.get('body')))}"
+            lines.append(_e(_words(comment.get("body"))))
     elif kind == "ReleaseEvent":
         if payload.get("action") not in ("published", "released"):
             return None
         release = payload.get("release") or {}
-        name = _link(
-            release.get("html_url"), _e(_first_line(release.get("name") or release.get("tag_name")))
-        )
-        section, text = "Releases", f"{where}: {who}published {name}"
+        tag = _e(release.get("tag_name") or "")
+        section = "Releases"
+        lines.append(_head(repo, f"<code>{tag}</code>" if tag else "", f"release published{by}"))
+        name = _first_line(release.get("name") or release.get("tag_name"))
+        lines.append(_link(release.get("html_url"), _e(name)))
     elif kind in ("CreateEvent", "DeleteEvent"):
         ref_type = str(payload.get("ref_type") or "")
         if ref_type not in ("branch", "tag"):
             return None
         verb = "created" if kind == "CreateEvent" else "deleted"
         section = "Releases" if ref_type == "tag" else "Pushes"
-        text = f"{where}: {who}{verb} {ref_type} <code>{_e(payload.get('ref'))}</code>"
+        lines.append(
+            _head(repo, f"<code>{_e(payload.get('ref'))}</code>", f"{ref_type} {verb}{by}")
+        )
     elif kind == "ForkEvent":
-        text = f"{where}: {who}forked it"
+        lines.append(_head(repo, "", f"forked{by}"))
     elif kind == "WatchEvent":
-        text = f"{where}: {who}starred it"
+        lines.append(_head(repo, "", f"starred{by}"))
     elif kind == "PublicEvent":
-        text = f"{where}: {who}made it public"
+        lines.append(_head(repo, "", f"made public{by}"))
     elif kind == "MemberEvent":
         member = _e((payload.get("member") or {}).get("login"))
-        text = f"{where}: {who}{_e(payload.get('action') or 'changed')} {member} as a collaborator"
+        action = _e(payload.get("action") or "changed")
+        lines.append(_head(repo, "", f"collaborator {member} {action}{by}"))
     else:
         return None
     if not event.get("id"):
         return None
-    key = f"github-event-{event['id']}"
-    return {"section": section, "text": text, "severity": "info", "key": key}
+    text = "\n".join(line for line in lines if line)
+    return {
+        "section": section,
+        "text": text,
+        "severity": "info",
+        "key": f"github-event-{event['id']}",
+    }
 
 
 def run_item(repo: str, run: dict[str, Any]) -> dict[str, Any] | None:
-    """A finished Actions run as a feed item; None while it runs, or when it was skipped."""
+    """A finished Actions run as a feed item; None while it runs, or when it was skipped. A
+    failure on the default branch is high (it breaks through every mode), elsewhere warn."""
     conclusion = run.get("conclusion")
     if run.get("status") != "completed" or conclusion not in RUN_WORDS or not run.get("id"):
         return None
     name = _e(_first_line(run.get("name") or "A workflow"))
     number = run.get("run_number")
     shown = f"{name} #{_e(number)}" if number else name
-    text = f"<b>{_e(repo)}</b>: {_link(run.get('html_url'), shown)} {RUN_WORDS[conclusion]}"
-    if run.get("head_branch"):
-        text += f" on <code>{_e(run['head_branch'])}</code>"
+    branch = str(run.get("head_branch") or "")
+    where = f"<code>{_e(branch)}</code>" if branch else ""
+    lines = [_head(repo, where, f"{shown} {RUN_WORDS[conclusion]}")]
     title = _first_line(run.get("display_title"))
     if title and title != (run.get("name") or ""):
-        text += f"\n{_e(title)}"
+        lines.append(_e(title))
+    if run.get("html_url"):
+        lines.append(_link(run.get("html_url"), "Open the run"))
+    default = (run.get("repository") or {}).get("default_branch") or ""
+    on_default = branch == default if default else branch in ("main", "master")
+    severity = "info"
+    if conclusion in RUN_FAILED:
+        severity = "high" if on_default else "warn"
     return {
         "section": "CI",
-        "text": text,
-        "severity": "warn" if conclusion in RUN_FAILED else "info",
+        "text": "\n".join(lines),
+        "severity": severity,
         "key": f"github-run-{run['id']}-{run.get('run_attempt') or 1}",
     }
 

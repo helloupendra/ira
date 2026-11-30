@@ -18,6 +18,15 @@ class AskRequest(BaseModel):
         pattern=CONVERSATION_ID,
         description="Continue a conversation; omit to start a new one.",
     )
+    category: str | None = Field(
+        default=None,
+        max_length=80,
+        description="Asked from inside a feed category (the feed's owner only): Ira answers "
+        "from it, in the category's own conversation (conversation_id is then ignored).",
+    )
+    section: str | None = Field(
+        default=None, max_length=80, description="With category: the section that is on."
+    )
 
 
 class ActionView(BaseModel):
@@ -103,6 +112,9 @@ class AskResponse(BaseModel):
     mode: Literal["market", "kaam", "sukoon"] | None = Field(
         default=None, description="Set when the message switched the mode: the mode now."
     )
+    cites: list[int] | None = Field(
+        default=None, description="The feed items the answer was given (feed_read), by id."
+    )
 
 
 # Server-sent events from POST /v1/ask/stream: one JSON object per `data:` line.
@@ -170,6 +182,11 @@ class DoneEvent(BaseModel):
         default=None,
         description='Set when the message switched the mode ("Ira, kaam shuru"): the mode '
         "the client should show now.",
+    )
+    cites: list[int] | None = Field(
+        default=None,
+        description="The feed items the answer was given (feed_read), by id, for chips that "
+        "scroll to them. Left out when it read none.",
     )
 
 
@@ -1684,8 +1701,11 @@ class FeedItemView(BaseModel):
     id: int
     category: str
     section: str
+    title: str = Field(description="One line, plain: tags and a leading emoji gone; 120 at most.")
+    body: str = Field(description="The lines after the title, plain, with breaks; 600 at most.")
     text: str = Field(description="As it was sent: Telegram-style HTML. Show it safely.")
     severity: Literal["info", "warn", "high"]
+    acked: bool = Field(description="A high item someone answered; until then it stays pinned.")
     at: float = Field(description="When it happened, Unix seconds.")
     received_at: float = Field(description="When it came, Unix seconds.")
 
@@ -1695,7 +1715,7 @@ class FeedSectionView(BaseModel):
     name: str
     count: int
     last_at: float = Field(description="Its newest item's time.")
-    last_id: int = Field(description="Its newest item's id: above what you saw, it is unread.")
+    last_id: int = Field(description="Its newest item's id.")
 
 
 class FeedSectionCount(BaseModel):
@@ -1703,6 +1723,17 @@ class FeedSectionCount(BaseModel):
     count: int
     last_at: float
     last_id: int
+    unread: int = Field(description="Items past the read marks kept on the server.")
+    high: int = Field(description="High items not yet answered (PUT .../ack).")
+
+
+class FeedUrgent(BaseModel):
+    """The oldest high item of a category not yet answered: the line under its name."""
+
+    id: int
+    at: float
+    section: str
+    title: str
 
 
 class FeedCategoryView(BaseModel):
@@ -1710,4 +1741,34 @@ class FeedCategoryView(BaseModel):
     count: int
     last_at: float
     last_id: int
+    unread: int
+    high: int
+    urgent: FeedUrgent | None
+    conversation_id: str = Field(
+        description="The category's own conversation: ask with category, read it with "
+        "GET /v1/conversations/{id} (404 until the first question)."
+    )
     sections: list[FeedSectionCount]
+
+
+class FeedReadRequest(BaseModel):
+    category: str = Field(min_length=1, max_length=80)
+    section: str | None = Field(
+        default=None, max_length=80, description="Only this section was looked at."
+    )
+    upto_id: int = Field(ge=0, description="The newest item id read.")
+
+
+class FeedCountsEntry(BaseModel):
+    unread: int
+    high: int
+
+
+class FeedCounts(BaseModel):
+    """One category's counts, as the feed_read and feed_ack frames carry them."""
+
+    category: str
+    unread: int
+    high: int
+    urgent: FeedUrgent | None
+    sections: dict[str, FeedCountsEntry]

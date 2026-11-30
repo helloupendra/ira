@@ -19,7 +19,7 @@ from ira.config import ConfigError, ProviderConfig, Settings, secret
 from ira.conversations import Conversations
 from ira.devices import DeviceHub, Devices
 from ira.drop import Drop
-from ira.feed import MIN_KEY_CHARS, Feed
+from ira.feed import CITED, MIN_KEY_CHARS, ON_SCREEN, Feed
 from ira.learning.learner import Learner
 from ira.learning.people import people_tools
 from ira.learning.reminders import reminder_tools
@@ -249,18 +249,27 @@ class Runtime:
             )
 
     async def feed_added(self, user_id: int, item: dict[str, Any]) -> None:
-        """A new item in the feed: to its person's open web app at once, and a high one as an
-        urgent alert to all their devices and channels, as the modes' alert policy has it."""
+        """A new item in the feed: to its person's web app and devices at once, saying how
+        loudly to arrive in their mode (now, batch, quiet), with the category's counts; and a
+        high one also as an urgent alert to all their devices and channels."""
         from ira.devices.protocol import MAX_TEXT, MAX_TITLE, Event, clean_line, clean_text
         from ira.feed import plain_text
-        from ira.modes import NOW, delivery
+        from ira.modes import NOW, delivery, feed_delivery
 
-        if self.hub is None:
+        if self.hub is None or self.feed is None:
             return
-        self.hub.tell_listeners(user_id, {"type": "feed", "item": item}, kind="feed")
+        mode = self.assistant.modes.get(user_id).mode
+        frame = {
+            "type": "feed",
+            "item": item,
+            "deliver": feed_delivery(mode, item["category"], item["severity"]),
+            "unread": await asyncio.to_thread(self.feed.counts, user_id, item["category"]),
+        }
+        await self.hub.send_to_person(user_id, frame)
+        self.hub.tell_listeners(user_id, frame, kind="feed")
         if item.get("severity") != "high":
-            return  # warn and info stay in the feed: nothing batches them for Kaam yet
-        if delivery(self.assistant.modes.get(user_id).mode, "urgent") != NOW:
+            return
+        if delivery(mode, "urgent") != NOW:
             return
         title = clean_line(f"{item['category']} · {item['section']}", MAX_TITLE)
         data = {
@@ -271,6 +280,22 @@ class Runtime:
         }
         text = clean_text(plain_text(item["text"]), MAX_TEXT)
         await self.hub.publish(user_id, None, Event("feed_alert", title, text, data))
+
+    async def feed_changed(
+        self, user_id: int, kind: str, category: str, item_id: int | None = None
+    ) -> dict[str, Any]:
+        """Read marks moved (``feed_read``) or a high item was answered (``feed_ack``): every
+        client of the person hears the category's counts now, so a count cleared on one
+        clears on all. Returns the frame."""
+        assert self.feed is not None
+        frame: dict[str, Any] = {"type": kind}
+        if item_id is not None:
+            frame["id"] = item_id
+        frame |= await asyncio.to_thread(self.feed.counts, user_id, category)
+        if self.hub is not None:
+            await self.hub.send_to_person(user_id, frame)
+            self.hub.tell_listeners(user_id, frame, kind=kind)
+        return frame
 
     def feed_tools(self, user_id: int) -> list[PersonalTool]:
         """feed_read, for the feed's owner and nobody else: what is in it, counted and found."""
@@ -287,9 +312,13 @@ class Runtime:
                 raise ToolError("there is no feed for this person")
             now = now_for(self.assistant.user_settings.get(user_id), feed.clock())
             try:
-                return await asyncio.to_thread(read_for_model, feed, user_id, arguments, now)
+                found = await asyncio.to_thread(read_for_model, feed, user_id, arguments, now)
             except FeedError as exc:
                 raise ToolError(str(exc)) from None
+            cited = CITED.get()  # the turn's answer cites what it was given
+            if cited is not None:
+                cited.extend(i["id"] for i in found["items"] if i["id"] not in cited)
+            return found
 
         return [
             PersonalTool(
@@ -564,13 +593,24 @@ class Runtime:
         return {"text": text, "message_id": message_id}
 
     def server_notes(self, user_id: int | None) -> list[str]:
-        """What this server cannot do for the person now, for their prompt: web search they
-        switched on, with no key on the server."""
+        """Notes for the person's prompt: the feed category they are asking from, and web
+        search they switched on, with no key on the server."""
+        notes = []
+        screen = ON_SCREEN.get()
+        if screen is not None and self.feed is not None and self.feed.is_owner(user_id):
+            category, section = screen
+            where = f"{category}, section {section}" if section else category
+            notes.append(
+                f"The person is asking from their feed's {where}, on screen. Unless they say "
+                f"otherwise the question is about it: read it with feed_read (category "
+                f"{category!r}{f', section {section!r}' if section else ''}) before answering, "
+                "keep to the items it returns, and say when it has none."
+            )
         if user_id is None or self.search is None or self.search.web_ready:
-            return []
+            return notes
         if not self.assistant.user_settings.get(user_id).web_search:
-            return []
-        return [
+            return notes
+        return notes + [
             "Web search is off on this server: no Brave Search key is set. When asked to "
             "search the web, say so plainly, and that the server's owner adds a Brave Search "
             "API key. For today's news, use news_search."

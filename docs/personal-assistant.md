@@ -170,7 +170,13 @@ curl https://ira.example.com/v1/feed/ingest \
   more than `per_minute` (240) a minute, with `Retry-After`.
 - A `high` item is also an urgent alert, which breaks through every mode: on
   your phone and PC, in the open app and in your Telegram chat when Telegram is
-  on. `warn` and `info` stay in the feed.
+  on. It stays counted until you answer it (**Theek hai**); reading it is not
+  enough. Other items arrive as your mode says: Market items at once in Market
+  mode, batched in Kaam, only counted in Sukoon; GitHub items at once in Kaam.
+- What you have read is kept on the server: read a category on one device and
+  its count clears on all of them.
+- Ask from inside a category ("aaj kitne trades hue?") and Ira answers from it,
+  in that category's own conversation, naming the items it used.
 - **Only its owner ever sees it.** Every other account on the server, whatever
   its role (an admin too), gets `404` from its routes, as if they were not
   there; Ira's `feed_read` tool is offered to the owner alone; the live
@@ -188,9 +194,10 @@ curl https://ira.example.com/v1/feed/ingest \
 With a GitHub token in `.env`, Ira also records your GitHub activity in the
 GitHub category every few minutes: pushes, pull requests opened, merged and
 closed, reviews and comments, issues, releases, branches and tags, what others
-did in your repositories, and your repositories' Actions runs (a failed one is
-`warn`). It only reads, through GitHub's REST API; it never makes a webhook or
-writes anything.
+did in your repositories, and your repositories' Actions runs (a failure on the
+default branch is `high`, elsewhere `warn`). Each item's first line, its title,
+reads `repository · branch or #number · what happened`. It only reads, through
+GitHub's REST API; it never makes a webhook or writes anything.
 
 ```yaml
 feed:

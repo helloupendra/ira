@@ -75,6 +75,7 @@ from ira.channels.schemas import (
     TranscribeResponse,
     UserView,
 )
+from ira.feed import CITED, MAX_CITES, ON_SCREEN, FeedError, clean_name, conversation_for
 from ira.models.base import ProviderError
 from ira.runtime import Runtime
 from ira.voice.audio import AudioError, check_wav, to_mono16k
@@ -240,18 +241,27 @@ async def ask(
     principal: Principal = Depends(require("ask")),
     runtime: Runtime = Depends(get_runtime),
 ) -> AskResponse:
-    client_id = body.conversation_id or secrets.token_hex(6)
-    reply = await runtime.assistant.ask(
-        body.text,
-        conversation_id=_conversation_key(principal, client_id),
-        channel=principal.channel,
-        actor=principal.actor,
-        user_id=principal.user.id,
-        can_approve=principal.can("actions"),
-        device_id=principal.device_id,
-    )
+    client_id = _feed_conversation(runtime, principal, body) or body.conversation_id
+    client_id = client_id or secrets.token_hex(6)
+    screen = ON_SCREEN.set((body.category, body.section) if body.category else None)
+    cited = CITED.set([])
+    try:
+        reply = await runtime.assistant.ask(
+            body.text,
+            conversation_id=_conversation_key(principal, client_id),
+            channel=principal.channel,
+            actor=principal.actor,
+            user_id=principal.user.id,
+            can_approve=principal.can("actions"),
+            device_id=principal.device_id,
+        )
+        cites = (CITED.get() or [])[:MAX_CITES]
+    finally:
+        ON_SCREEN.reset(screen)
+        CITED.reset(cited)
     data = reply.public()
     data["conversation_id"] = client_id
+    data["cites"] = cites or None
     if data["action"] is not None:
         data["action"] = action_view(runtime, principal, data["action"])
     return AskResponse(**data)
@@ -288,6 +298,7 @@ def my_conversations(
         before_id=None if before_id is None else prefix + before_id,
         user_id=principal.user.id,
         prefix=prefix,
+        not_prefix=prefix + "feed-",  # a feed category's own conversation lives in it
     )
     return [
         MyConversationRow(
@@ -348,9 +359,13 @@ async def ask_stream(
     principal: Principal = Depends(require("ask")),
     runtime: Runtime = Depends(get_runtime),
 ) -> StreamingResponse:
-    client_id = body.conversation_id or secrets.token_hex(6)
+    client_id = _feed_conversation(runtime, principal, body) or body.conversation_id
+    client_id = client_id or secrets.token_hex(6)
 
     async def events() -> AsyncIterator[str]:
+        # Set here, in the task that runs the turn: its prompt and its feed_read see them.
+        ON_SCREEN.set((body.category, body.section) if body.category else None)
+        cited = CITED.set([])
         yield _sse({"type": "start", "conversation_id": client_id})
         async for event in runtime.assistant.events(
             body.text,
@@ -362,12 +377,31 @@ async def ask_stream(
             device_id=principal.device_id,
         ):
             if event["type"] == "done":
-                event = {**event, "conversation_id": client_id}
+                cites = (CITED.get() or [])[:MAX_CITES]
+                event = {**event, "conversation_id": client_id, "cites": cites or None}
             elif event["type"] == "action":
                 event = {**event, "action": action_view(runtime, principal, event["action"])}
             yield _sse(event)
+        with contextlib.suppress(ValueError):  # finished in another context: nothing to undo
+            CITED.reset(cited)
 
     return EventStream(events(), headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _feed_conversation(runtime: Runtime, principal: Principal, body: AskRequest) -> str | None:
+    """A question asked from inside a feed category goes to that category's own conversation.
+    Only the feed's owner has categories: for anyone else it is a route that is not there."""
+    if not body.category:
+        return None
+    if runtime.feed is None or not runtime.feed.is_owner(principal.user.id):
+        raise HTTPException(404, detail="Not Found")
+    try:
+        category = clean_name(body.category, "category")
+        if body.section:
+            clean_name(body.section, "section")
+    except FeedError as exc:
+        raise HTTPException(422, detail=str(exc)) from None
+    return conversation_for(category)
 
 
 def _sse(event: dict[str, Any]) -> str:

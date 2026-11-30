@@ -173,11 +173,11 @@ async def test_activity_is_kept_once_in_the_owners_github_category(store):
     assert [user for user, _ in told] == [owner.id] * 7
     ci = feed.items(owner.id, section="CI")
     failed = next(i for i in ci if "failed" in i["text"])
-    assert failed["severity"] == "warn"
-    assert (
-        'href="https://github.com/avery-example/app/actions/runs/9001">CI #41</a>'
-        in (failed["text"])
+    assert failed["severity"] == "high"  # on the default branch: it breaks through
+    assert failed["text"].startswith(
+        "<b>avery-example/app</b> · <code>main</code> · CI #41 failed\nFix the build\n"
     )
+    assert 'href="https://github.com/avery-example/app/actions/runs/9001"' in failed["text"]
     merged = next(i for i in items if "merged" in i["text"])
     assert "&lt;script&gt;" in merged["text"] and "<script>" not in merged["text"]
     release = next(i for i in items if i["section"] == "Releases")
@@ -219,7 +219,7 @@ def test_events_that_say_nothing_are_left_out():
     assert event_item(event("2", "SponsorshipEvent", {}), LOGIN) is None
     assert event_item({"type": "PushEvent", "payload": {}}, LOGIN) is None  # no id
     push = event_item(event("3", "PushEvent", {"ref": "refs/heads/dev"}), LOGIN)
-    assert push is not None and push["text"].endswith("pushed to <code>dev</code>")
+    assert push is not None and push["text"].endswith("<code>dev</code> · pushed")
     assert run_item("o/r", {"id": 1, "status": "completed", "conclusion": "skipped"}) is None
     passed = run_item("o/r", {"id": 2, "status": "completed", "conclusion": "success"})
     assert passed is not None and passed["severity"] == "info" and passed["key"] == "github-run-2-1"

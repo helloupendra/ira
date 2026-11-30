@@ -27,8 +27,10 @@ from ira.channels.schemas import (
     ErrorDetail,
     FeedAccepted,
     FeedCategoryView,
+    FeedCounts,
     FeedIngest,
     FeedItemView,
+    FeedReadRequest,
     FeedSectionView,
 )
 from ira.feed import Feed, FeedError, parse_time
@@ -170,6 +172,47 @@ def my_feed_categories(
 ) -> list[FeedCategoryView]:
     feed, user_id = _owners(runtime, who)
     return [FeedCategoryView(**c) for c in feed.categories(user_id)]
+
+
+@router.put(
+    "/v1/me/feed/read",
+    response_model=FeedCounts,
+    summary="Mark a category (or a section) read up to an item, on every client of yours",
+    responses={404: ABSENT},
+)
+async def mark_feed_read(
+    body: FeedReadRequest,
+    who: Principal = Depends(get_principal),
+    runtime: Runtime = Depends(get_runtime),
+) -> FeedCounts:
+    feed, user_id = _owners(runtime, who)
+    try:
+        category = await asyncio.to_thread(
+            feed.mark_read, user_id, body.category, body.upto_id, body.section
+        )
+    except FeedError as exc:
+        raise HTTPException(422, detail=str(exc)) from None
+    frame = await runtime.feed_changed(user_id, "feed_read", category)
+    return FeedCounts(**{k: v for k, v in frame.items() if k != "type"})
+
+
+@router.put(
+    "/v1/me/feed/{item_id}/ack",
+    response_model=FeedCounts,
+    summary='Answer a high item ("Theek hai"): it stops counting as high, on every client',
+    responses={404: ABSENT},
+)
+async def ack_feed_item(
+    item_id: int,
+    who: Principal = Depends(get_principal),
+    runtime: Runtime = Depends(get_runtime),
+) -> FeedCounts:
+    feed, user_id = _owners(runtime, who)
+    item = await asyncio.to_thread(feed.ack, user_id, item_id)
+    if item is None:
+        raise _absent()
+    frame = await runtime.feed_changed(user_id, "feed_ack", item["category"], item_id)
+    return FeedCounts(**{k: v for k, v in frame.items() if k not in ("type", "id")})
 
 
 @router.get(

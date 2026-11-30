@@ -232,9 +232,20 @@ def test_only_the_owner_reads_it_and_everyone_else_gets_404(monkeypatch, tmp_pat
             "name": "Market",
             "count": 1,
             "last_at": pytest.approx(NOW),
-            "last_id": mine[0]["last_id"],
+            "last_id": 1,
+            "unread": 1,
+            "high": 0,
+            "urgent": None,
+            "conversation_id": "feed-market",
             "sections": [
-                {"name": "Trades", "count": 1, "last_at": pytest.approx(NOW), "last_id": 1}
+                {
+                    "name": "Trades",
+                    "count": 1,
+                    "last_at": pytest.approx(NOW),
+                    "last_id": 1,
+                    "unread": 1,
+                    "high": 0,
+                }
             ],
         }
     ]
@@ -274,7 +285,7 @@ def test_the_owners_list_pages_filters_and_groups(monkeypatch, tmp_path):
         ("Market", "Trades", 2),
     ]
     assert [c["name"] for c in categories] == ["Market", "GitHub"]  # Market first
-    assert [s["name"] for s in categories[0]["sections"]] == ["Sentinel", "Trades"]
+    assert [s["name"] for s in categories[0]["sections"]] == ["Trades", "Sentinel"]  # fixed
 
 
 # --- live, and the alert ---------------------------------------------------------------
@@ -364,7 +375,8 @@ async def test_a_high_item_is_an_urgent_alert_in_every_mode(monkeypatch, tmp_pat
     assert [e["event"] for e in events] == ["feed_alert"] * 3
     assert events[0]["title"] == "Market · Pager" and events[0]["text"] == "Desk down in market"
     assert events[0]["data"]["urgency"] == "urgent"
-    assert [f["urgency"] for f in sent] == ["urgent"] * 3 and sent[0]["type"] == "event"
+    alerts = [f for f in sent if f["type"] == "event"]
+    assert [f["urgency"] for f in alerts] == ["urgent"] * 3
     assert [user for user, _ in told] == [owner.id] * 3
     assert runtime.hub.devices.events(other.id) == []
 
@@ -400,7 +412,7 @@ async def test_the_tool_counts_finds_and_gives_plain_text(monkeypatch, tmp_path)
     ):
         feed.add(owner.id, section=section, text=text, at=at)
     tool = next(t for t in runtime.personal_tools(owner.id) if t.name == "feed_read")
-    assert "Market: Sentinel, Trades" in tool.description
+    assert "Market: Trades, Sentinel" in tool.description
 
     today = await tool.run({"section": "trades", "since": "today"})
     assert today["total"] == 2 and today["counts"][0]["count"] == 2

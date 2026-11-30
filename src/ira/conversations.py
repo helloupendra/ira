@@ -199,13 +199,15 @@ class Conversations:
         before_id: str | None = None,
         user_id: int | None = None,
         prefix: str = "",
+        not_prefix: str = "",
     ) -> list[dict[str, Any]]:
         """Conversations by last activity, newest first (ties by id, highest first).
 
         Page with the last row's ``last_at`` as ``before`` and its id as
         ``before_id``: rows that share a ``last_at`` are then neither skipped
         nor repeated. ``before`` alone keeps only strictly older rows.
-        ``user_id`` keeps one user's; ``prefix`` keeps ids that start with it.
+        ``user_id`` keeps one user's; ``prefix`` keeps ids that start with it, and
+        ``not_prefix`` leaves out those that start with it.
         """
         where: list[str] = []
         params: list[Any] = []
@@ -221,6 +223,9 @@ class Conversations:
         if prefix:
             where.append("substr(c.id, 1, ?) = ?")
             params += [len(prefix), prefix]
+        if not_prefix:
+            where.append("substr(c.id, 1, ?) != ?")
+            params += [len(not_prefix), not_prefix]
         return self._rows(where, params, limit)
 
     def _rows(self, where: list[str], params: list[Any], limit: int) -> list[dict[str, Any]]:
