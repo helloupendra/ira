@@ -131,6 +131,28 @@ it may ask and use your Drop, nothing else. Scripts can set `IRA_URL` and
 `IRA_TOKEN` instead. Files are limited to 95 MB. See
 [Privacy](privacy.md#drop) for how they are kept.
 
+### A drop link: anyone can send you files
+
+Need photos from a plumber, or a bill from a friend who has no Ira? Give them
+a drop link. Only the owner of the server can make one.
+
+1. In the Ira app, open **Drop** and then **Drop link**. Type who it is for
+   ("Ramesh"), pick how long it works (1 hour, 24 hours or 7 days), and tap
+   **Make link**. You can also ask Ira: "ek drop link banao Ramesh ke liye".
+2. Tap **Copy** or **Share** and send it to them. Ira shows a link only once.
+3. They open it on any phone or computer and choose photos or files, or
+   paste text. They can add their name, then tap **Bhejiye**.
+
+It all lands in your Drop, on every device, marked "link: Ramesh", and you
+get one note such as "Ramesh ne 3 photos aur text bheja".
+
+By default a link takes one send and then stops. Untick **One send only**
+for one that takes up to 50 sends until it ends. **Revoke** stops a link at
+once. The person sending sees nothing of your Drop and nothing about you.
+
+They can send up to 20 files at a time, each up to 95 MB and 200 MB in all,
+plus 20,000 characters of text.
+
 ## Your feed: messages from your own systems
 
 Your feed keeps what your own systems send to Ira, such as a trading desk's

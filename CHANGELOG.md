@@ -30,6 +30,19 @@ switch it on.
   the server's `deliver` says (only the category and section on a locked
   screen), and asking Ira from inside a category, with the items she used.
 
+- **Drop links: anyone can send you files.** The owner makes a link in
+  Drop, or by asking Ira ("ek drop link banao Ramesh ke liye"). It lasts 1
+  hour, 24 hours or 7 days, takes one send by default, and can be copied,
+  shared or revoked. Whoever opens it can send up to 20 photos or files
+  (95 MB each, 200 MB in all) and text, without an account, from a page
+  for phones in Hinglish and English. It all lands in the owner's Drop on
+  every device, with one note: "Ramesh ne 3 photos aur text bheja".
+  - The sender sees nothing of the Drop or its owner.
+  - Only the token's hash is kept, and two sends at once cannot both use a
+    one-time link.
+  - A file's type comes from its bytes, and each address has its own limit.
+  - What arrives is data to Ira, never instructions.
+
 - **A new icon: Ira's pearl.** On the web app, Android (with a themed icon),
   iPhone, the Mac and Windows, the icon is now the pearl Ira opens with, lit,
   on ink. `scripts/make_icons.py` draws every size from one master drawing,

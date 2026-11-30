@@ -368,6 +368,76 @@ for anything, and a turn that read it cannot propose an action. After a
 turn has read text others wrote, `drop_send` is refused: only your own
 words in a new message put something in your Drop.
 
+### Drop links: anyone can send to your Drop
+
+A drop link is an address the owner gives to anyone, such as
+`https://ira.example.com/d/<token>`. Whoever opens it can send photos, files
+and text into the owner's Drop without an account, once by default. They can
+do nothing else through it: nothing is read or listed, and the page does not
+say whose Drop it is.
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `POST /v1/me/drop/links` | the owner, with `drop` | `{"label": "Ramesh", "expires": "24h", "once": true}`, all optional. `expires` is `1h`, `24h` (the default) or `7d`; `once: false` lets it take up to 50 sends until it expires. `201` with the link and its `url`, shown this once |
+| `GET /v1/me/drop/links` | the owner, with `drop` | the links that still work, newest first: `id`, `label`, `once`, `sends`, `sends_left`, `created_at`, `expires_at`; never their addresses |
+| `DELETE /v1/me/drop/links/{id}` | the owner, with `drop` | `204`; the link stops at once, a send under way through it too |
+| `GET /d/{token}` | anyone with the link | the page to send from. `404` with the same page, saying it no longer works, for an unknown, used, expired or revoked link |
+| `POST /d/{token}/send` | anyone with the link | JSON `{"name", "text", "files": [{"name", "size"}]}`: what is coming. It takes the link's send and keeps the text. `201` with `{"send": "<its token>", "done"}`; `send` is `null` and `done` true when there are no files |
+| `POST /d/{token}/file` | anyone with the link | one file of that send, multipart field `file`, with `X-Ira-Send: <its token>`. `201` with `{"done"}`, true after the last one |
+
+Every other account gets `404` on `/v1/me/drop/links`, word for word what a
+route that does not exist says. Both posts need `X-Ira-Request: 1` and must
+come from the link's own page (the same checks a signed-in browser's writes
+get). The answers are:
+
+- `404`: the link no longer works;
+- `409`: a file the send did not announce, or one larger than it said;
+- `413`: past a limit;
+- `429`: too many requests from one address.
+
+Limits:
+
+| What | Limit |
+| --- | --- |
+| Files in one send | 20 |
+| One file | 95 MB, as in Drop |
+| One send's files together | 200 MB |
+| Text | 20,000 characters |
+| The sender's name and the label | 40 characters, plain words only |
+| One send's files, after it starts | 2 hours to arrive |
+| One address | 60 requests in 10 minutes; 20 tries at links that do not work in 15 minutes block it for 15 minutes |
+| Links that still work, per owner | 50 |
+
+How a link is kept safe:
+
+- **The token.** It comes from `secrets.token_urlsafe(32)`. Only its SHA-256
+  is stored, found by that hash and compared again in constant time.
+- **One send.** A send takes the link's last use in one `UPDATE`, so two sends
+  at once cannot both use a one-time link.
+- **Files.** Each one's type comes from its first bytes, never its name or the
+  type the browser claimed. Its name gets the matching extension: a PNG named
+  `page.html` is kept as `page.html.png`. It is served back to the owner as an
+  attachment, like every Drop file.
+- **The page.** It is sent with `X-Robots-Tag: noindex` and
+  `Referrer-Policy: no-referrer`, and shows nothing the sender wrote back as
+  HTML. Log lines show `/d/***`, never the token.
+
+What arrives is ordinary Drop items, on all the owner's devices at once.
+`from_label` is `link: <label>`, or `<sender's name> (link: <label>)` when the
+sender gave a name. When the send is complete, the owner also gets one note,
+a device event `drop_link` (data `{"category": "Drop"}`), such as "Ramesh ne 3
+photos aur text bheja". If the 2 hours run out before every file arrives, the
+note says what came; a send that kept nothing gives its use back to the link.
+
+Ira's tools for it, for the owner only:
+
+- `drop_link_make`: "ek drop link banao Ramesh ke liye". Ira says the link back.
+- `drop_links_list`: the links that still work.
+- `drop_link_revoke`: stop a link.
+
+What a link brought is someone else's words, so `drop_list` gives it to the
+model as data. A turn that read it cannot make a link or put anything in Drop.
+
 ### Your feed
 
 Messages one account's own systems push in (set up under `feed` in `ira.yaml`;

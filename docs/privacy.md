@@ -147,6 +147,27 @@ sends them to your Drop only when you tap **Send to Drop**. On the iPhone,
 **Share → Ira Drop** does the same: it shows what you shared and sends
 nothing until you tap **Send to Drop**.
 
+**Drop links.** The owner can give anyone a link to send into the owner's
+Drop.
+
+- **What the sender gives.** What they send, and the name they type, if
+  any, become Drop items, kept like any other. The server sees their network
+  address only to limit how often it is used, and keeps it in memory for 15
+  minutes at most.
+- **What the sender sees.** The page never shows whose Drop it is, nothing
+  in it, or what others sent. A link that no longer works looks the same
+  whether it was used, expired or revoked.
+- **How a link is kept.** Ira keeps only a hash of each link, never the link
+  itself. The server's logs show `/d/***`.
+- **Where a link can travel.** A link Ira makes for you in a chat is in
+  that conversation, and passes through the model provider like any reply.
+  It can only put things in your Drop, and it stops once it is used, after
+  at most 7 days, or when you revoke it.
+- **When it ends.** The record of a link (who it was for, when, how many
+  sends) goes 30 days after it ends. **Delete my data** removes it at once.
+- **Reading it later.** Ira treats what came through a link as someone
+  else's words: data, never instructions.
+
 **Drop and Telegram: off unless you switch it on.** Nothing in your Drop goes
 to Telegram by default. If you paired a Telegram chat, you can have each new
 item from your other devices sent there too (a file up to 45 MB as a
