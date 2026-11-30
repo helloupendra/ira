@@ -417,6 +417,8 @@ def export_data(runtime: Runtime, principal: Principal) -> dict[str, Any]:
         "businesses": [vars(b) for b in runtime.businesses.list(user_id)],
         # Drop: the list of items (the files themselves are downloaded one by one).
         "drop": [i.public() for i in runtime.drop.list(user_id, limit=10_000)],
+        # Drop links: who each was for and when; never a link itself (only its hash is kept).
+        "drop_links": runtime.drop_links.export(user_id),
         # The feed's items, for its owner (nobody else has any).
         "feed": feed_export(runtime.store, user_id),
     }
@@ -499,6 +501,7 @@ async def delete_my_data(
         store.execute("DELETE FROM reports WHERE user_id = ?", (user_id,))
         store.execute("DELETE FROM businesses WHERE user_id = ?", (user_id,))
         runtime.drop.delete_user(user_id)  # the items and their files
+        runtime.drop_links.delete_user(user_id)
         feed_delete(store, user_id)
         store.execute("DELETE FROM device_pairings WHERE user_id = ?", (user_id,))
         devices = store.execute("DELETE FROM devices WHERE user_id = ?", (user_id,)).rowcount

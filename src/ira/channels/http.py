@@ -32,6 +32,7 @@ from ira.channels import (
     connectors,
     devices,
     drop,
+    drop_links,
     feed,
     learning,
     live,
@@ -565,7 +566,8 @@ ADMIN_PLACEHOLDER = """<!doctype html><html lang="en"><head><meta charset="utf-8
 
 async def _clean_up(runtime: Runtime) -> None:
     """Every hour, delete Drop items past their time, with their files, the log rows past
-    the days set under ``retention``, and feed items past ``feed.retention_days``."""
+    the days set under ``retention``, and feed items past ``feed.retention_days``; and close
+    drop link sends whose time ran out."""
     from ira import retention
     from ira.feed import clean as clean_feed
 
@@ -580,6 +582,13 @@ async def _clean_up(runtime: Runtime) -> None:
                 await asyncio.to_thread(job)
             except Exception:
                 log.exception("cleaning %s failed", name)
+        try:
+            # A drop link's send whose time ran out with files missing: the owner hears of
+            # what did arrive.
+            for send in await asyncio.to_thread(runtime.drop_links.ended):
+                await runtime.drop_link_sent(send)
+        except Exception:
+            log.exception("closing drop link sends failed")
         await asyncio.sleep(3600)
 
 
@@ -760,6 +769,9 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
     app.include_router(my_tokens.router)
     app.include_router(approvals.router)
     app.include_router(approvals.keys)
+    # Before Drop's own routes: "/v1/me/drop/links" is not one of its items.
+    app.include_router(drop_links.router)
+    app.include_router(drop_links.public)
     app.include_router(drop.router)
     app.include_router(market.router)
     app.include_router(feed.router)

@@ -8,6 +8,9 @@ from pathlib import Path
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 ADMIN_DIR = Path(__file__).resolve().parent / "admin"  # the v0.2 console build goes here
+# The page a drop link opens: filled in by the server (its state and limits), so it is kept
+# out of static/, where it would be served as it is.
+DROP_LINK_PAGE = Path(__file__).resolve().parent / "drop_link.html"
 
 
 def setup_page() -> str:

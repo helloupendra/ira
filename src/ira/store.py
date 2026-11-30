@@ -262,6 +262,47 @@ CREATE TABLE IF NOT EXISTS drop_items (
 CREATE INDEX IF NOT EXISTS drop_items_user ON drop_items (user_id, id);
 CREATE INDEX IF NOT EXISTS drop_items_expiry ON drop_items (expires_at);
 
+-- Drop links: a link the owner gives to anyone, who may then send files and text into the
+-- owner's Drop without an account. Only the token's hash is kept. sends_left is 1 for a
+-- one-time link; a send takes one in a single UPDATE, so two at once cannot both have it.
+CREATE TABLE IF NOT EXISTS drop_links (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    label        TEXT NOT NULL DEFAULT '',
+    once         INTEGER NOT NULL DEFAULT 1,
+    sends_left   INTEGER NOT NULL,
+    sends        INTEGER NOT NULL DEFAULT 0,
+    created_at   REAL NOT NULL,
+    expires_at   REAL NOT NULL,
+    last_sent_at REAL,
+    revoked_at   REAL
+);
+CREATE INDEX IF NOT EXISTS drop_links_user ON drop_links (user_id, id);
+
+-- One send through a link: how many files and bytes it said would come (files, total), the
+-- places taken (started, bytes) and what has arrived, by kind, for the owner's one note.
+CREATE TABLE IF NOT EXISTS drop_link_sends (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    link_id    INTEGER NOT NULL,
+    user_id    INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    sender     TEXT NOT NULL DEFAULT '',
+    files      INTEGER NOT NULL,
+    total      INTEGER NOT NULL,
+    started    INTEGER NOT NULL DEFAULT 0,
+    bytes      INTEGER NOT NULL DEFAULT 0,
+    arrived    INTEGER NOT NULL DEFAULT 0,
+    photos     INTEGER NOT NULL DEFAULT 0,
+    videos     INTEGER NOT NULL DEFAULT 0,
+    others     INTEGER NOT NULL DEFAULT 0,
+    text       INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    expires_at REAL NOT NULL,
+    done_at    REAL
+);
+CREATE INDEX IF NOT EXISTS drop_link_sends_open ON drop_link_sends (done_at, expires_at);
+
 -- Approval windows: after a PIN on a screen-control action, more steps on that device run
 -- without asking until expires_at (docs/security.md, "Approvals").
 CREATE TABLE IF NOT EXISTS approval_windows (

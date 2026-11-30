@@ -61,17 +61,21 @@ from ira.runtime import Runtime
 router = APIRouter(tags=["devices"], responses=ERRORS)
 
 # A device that cannot set a header sends its token as ?token=, a sign-in comes back
-# with ?code=&state=, and Telegram's API has the bot token in its path. Servers log
+# with ?code=&state=, Telegram's API has the bot token in its path, and a drop link is a
+# token in its path. Servers log
 # request lines, uvicorn and httpx included, so these are masked in every log record.
 _SECRET_IN_URL = re.compile(
     r"([?&](?:token|access_token|refresh_token|key|api_key|code|state)=)[^&\s\"']+"
 )
 _BOT_TOKEN_IN_PATH = re.compile(r"(/bot)[0-9]+:[A-Za-z0-9_-]+")
+# A drop link is its token: /d/<token>, /d/<token>/send.
+_DROP_LINK_IN_PATH = re.compile(r"(/d/)[A-Za-z0-9_-]{16,}")
 
 
 def mask_secrets(text: str) -> str:
     """The text with the secrets in its addresses replaced by ``***``."""
-    return _BOT_TOKEN_IN_PATH.sub(r"\1***", _SECRET_IN_URL.sub(r"\1***", text))
+    text = _SECRET_IN_URL.sub(r"\1***", text)
+    return _DROP_LINK_IN_PATH.sub(r"\1***", _BOT_TOKEN_IN_PATH.sub(r"\1***", text))
 
 
 def _masked(value: Any) -> Any:

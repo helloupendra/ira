@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Ira Drop</title>
+  <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
+  <link rel="stylesheet" href="/tokens.css?v=24">
+  <link rel="stylesheet" href="/drop-link.css?v=1">
+  <script src="/drop-link.js?v=1" defer></script>
+</head>
+<body data-state="{{state}}" data-once="{{once}}" data-max-files="{{max_files}}" data-max-file-mb="{{max_file_mb}}" data-max-total-mb="{{max_total_mb}}" data-max-text="{{max_text}}">
+  <main class="sheet">
+    <header class="brand">
+      <img class="pearl" src="/icon.svg?v=2" alt="" width="40" height="40">
+      <span class="wordmark">Ira <em>Drop</em></span>
+    </header>
+
+    <section class="card" data-show="open" aria-labelledby="open-title">
+      <div class="intro">
+        <h1 id="open-title">Kuch bhejiye</h1>
+        <p class="sub">Photos, files ya text yahan daaliye. Sirf wahi dekhenge jinhone aapko ye link diya.
+          <span class="en">Send photos, files or text to the person who gave you this link. Only they will see it.</span></p>
+      </div>
+      <form id="send" novalidate>
+        <div class="zone" id="zone">
+          <input id="pick" type="file" multiple class="sr-only" tabindex="-1" aria-hidden="true">
+          <button type="button" class="btn btn-primary" id="choose">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            Photos ya files chuniye
+          </button>
+          <p class="hint">ya yahan kheench kar chhodiye <span aria-hidden="true">·</span> or drag them here</p>
+        </div>
+        <ul class="previews" id="previews" aria-label="Chosen files"></ul>
+        <label><span>Text <span class="optional">(optional)</span></span>
+          <textarea id="text" rows="4" maxlength="{{max_text}}" placeholder="Yahan likhiye ya paste kariye · type or paste here"></textarea>
+        </label>
+        <label><span>Aapka naam <span class="optional">(optional) · your name</span></span>
+          <input id="name" type="text" maxlength="40" autocomplete="name" placeholder="Jaise: Ramesh">
+        </label>
+        <p class="once">Ye link ek hi baar chalega: sab ek saath bhejiye. <span class="en">This link works once: send everything together.</span></p>
+        <button class="btn btn-primary send" id="go" type="submit" disabled>Bhejiye</button>
+        <div class="progress" id="progress" hidden>
+          <progress id="bar" max="1" value="0"></progress>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </div>
+        <p class="error" id="error" role="alert"></p>
+        <button type="button" class="btn btn-ghost" id="retry" hidden>Dobara koshish kariye · Try again</button>
+        <p class="limits">{{max_files}} files tak, har file {{max_file_mb}} MB tak, sab milakar {{max_total_mb}} MB. <span class="en">Up to {{max_files}} files, {{max_file_mb}} MB each, {{max_total_mb}} MB in all.</span></p>
+      </form>
+    </section>
+
+    <section class="card centred" data-show="done" aria-labelledby="done-title">
+      <div class="seal ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h1 id="done-title">Bhej diya ✓</h1>
+      <p class="sub">Pahunch gaya. Ab ye page band kar sakte hain.
+        <span class="en">Sent. You can close this page.</span></p>
+    </section>
+
+    <section class="card centred" data-show="gone" aria-labelledby="gone-title">
+      <div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></div>
+      <h1 id="gone-title">Ye link ab nahi chalta</h1>
+      <p class="sub">Jinhone link diya, unse naya link maangiye.
+        <span class="en">This link no longer works. Ask the person who shared it for a new one.</span></p>
+    </section>
+
+    <section class="card centred" data-show="slow" aria-labelledby="slow-title">
+      <div class="seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8.5"/></svg></div>
+      <h1 id="slow-title">Thodi der baad</h1>
+      <p class="sub">Is network se bahut baar koshish hui. 15 minute baad phir kholiye.
+        <span class="en">Too many tries from this network. Try again in 15 minutes.</span></p>
+    </section>
+
+    <footer class="foot">Ira <span aria-hidden="true">·</span> a private drop</footer>
+  </main>
+</body>
+</html>

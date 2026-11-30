@@ -19,6 +19,7 @@ from ira.config import ConfigError, ProviderConfig, Settings, secret
 from ira.conversations import Conversations
 from ira.devices import DeviceHub, Devices
 from ira.drop import Drop
+from ira.droplinks import DropLinks
 from ira.feed import CITED, MIN_KEY_CHARS, ON_SCREEN, Feed
 from ira.learning.learner import Learner
 from ira.learning.people import people_tools
@@ -108,6 +109,8 @@ class Runtime:
     approval_keys: ApprovalKeys = field(init=False)
     # Each person's private inbox, shared by their own devices.
     drop: Drop = field(init=False)
+    # Links the owner gives to anyone, to send files and text into the owner's Drop.
+    drop_links: DropLinks = field(init=False)
     # Forwards a new Drop item to the person's Telegram chat, when Telegram is on.
     drop_notifier: Any = None
     _drop_forwards: set[asyncio.Task[None]] = field(default_factory=set, init=False, repr=False)
@@ -180,6 +183,7 @@ class Runtime:
             quota_bytes=drop.quota_mb * 1024 * 1024,
             keep_seconds=drop.keep_days * 86400,
         )
+        self.drop_links = DropLinks(self.store, self.drop)
         if self.assistant.after_turn is None:
             self.assistant.after_turn = self._learn_from
         if self.assistant.personal_tools is None:
@@ -366,6 +370,7 @@ class Runtime:
             tools += people_tools(self.learning.data, user_id)
             tools += self.businesses.tools(user_id)
             tools += self.drop_tools(user_id)
+            tools += self.drop_link_tools(user_id)
         if self.connectors is not None:
             tools += self.connectors.tools_for(user_id)
         return tools
@@ -448,6 +453,20 @@ class Runtime:
             task = asyncio.create_task(self._forward_drop(user_id, frame["item"]))
             self._drop_forwards.add(task)
             task.add_done_callback(self._drop_forwards.discard)
+
+    async def drop_link_sent(self, send: Any) -> None:
+        """One send through a drop link is complete (or its time ran out): one note for the
+        owner on every device and channel that shows notes, "Ramesh ne 3 photos aur text
+        bheja". Its items were announced one by one as they arrived, as every Drop item is."""
+        from ira.devices.protocol import MAX_TEXT, MAX_TITLE, Event, clean_line, clean_text
+        from ira.droplinks import summary
+
+        if self.hub is None:
+            return
+        title, text = summary(send)
+        data = {"category": "Drop", "link_id": send.link_id}
+        event = Event("drop_link", clean_line(title, MAX_TITLE), clean_text(text, MAX_TEXT), data)
+        await self.hub.publish(send.user_id, None, event)
 
     async def _forward_drop(self, user_id: int, item: dict[str, Any]) -> None:
         try:
@@ -550,6 +569,105 @@ class Runtime:
                 source="ira",
                 label="Drop",
                 run=send,
+                skill="drop",
+            ),
+        ]
+
+    def drop_link_tools(self, user_id: int) -> list[Any]:
+        """Drop links, for the owner only: make one to give someone, list them, revoke one."""
+        from ira.drop import DropError
+        from ira.droplinks import DEFAULT_EXPIRY, EXPIRIES, UNTIL_EXPIRY_SENDS
+        from ira.tools.personal import PersonalTool
+        from ira.tools.registry import ToolError
+
+        user = self.accounts.get_user(user_id)
+        if user is None or user.role != "owner":
+            return []
+
+        async def make(arguments: dict[str, Any]) -> Any:
+            once = arguments.get("once")
+            try:
+                token, link = self.drop_links.make(
+                    user_id,
+                    label=arguments.get("label") or "",
+                    expires=str(arguments.get("expires") or DEFAULT_EXPIRY),
+                    once=once is not False,
+                )
+            except DropError as exc:
+                raise ToolError(str(exc)) from None
+            url = f"{self.base_url()}/d/{token}"
+            sends = "one send" if link.once else f"up to {UNTIL_EXPIRY_SENDS} sends"
+            return {
+                "url": url,
+                **link.public(),
+                "summary": f"Drop link{f' for {link.label}' if link.label else ''} "
+                f"({sends}, until {link.public()['expires_at']}): {url}",
+            }
+
+        async def listed(arguments: dict[str, Any]) -> Any:
+            return {"links": [link.public() for link in self.drop_links.open_links(user_id)]}
+
+        async def revoke(arguments: dict[str, Any]) -> Any:
+            try:
+                link_id = int(arguments.get("id") or 0)
+            except (TypeError, ValueError):
+                raise ToolError("id is a link's number, from drop_links_list") from None
+            if not self.drop_links.revoke(user_id, link_id):
+                raise ToolError("no such link, or it was already revoked")
+            return {"summary": f"Drop link {link_id} revoked: it no longer works"}
+
+        return [
+            PersonalTool(
+                name="drop_link_make",
+                description="Make a drop link: a web address the person gives to anyone (a "
+                "friend, a plumber), who can then send them photos, files or text, into their "
+                "Drop, without an account. Once by default; it ends after 24 hours unless "
+                "they ask for 1h or 7d. Give the link back in full, exactly as returned.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "label": {
+                            "type": "string",
+                            "description": 'Who it is for, as they said it ("Ramesh").',
+                        },
+                        "expires": {"type": "string", "enum": list(EXPIRIES)},
+                        "once": {
+                            "type": "boolean",
+                            "description": "false only when they want it to work for many "
+                            "sends until it expires.",
+                        },
+                    },
+                },
+                tier=1,
+                source="ira",
+                label="Drop",
+                run=make,
+                skill="drop",
+            ),
+            PersonalTool(
+                name="drop_links_list",
+                description="The person's drop links that still work: who each is for, sends "
+                "made and left, and when it ends. Never the addresses: those are shown once.",
+                parameters={"type": "object", "properties": {}},
+                tier=0,
+                source="ira",
+                label="Drop",
+                run=listed,
+                skill="drop",
+            ),
+            PersonalTool(
+                name="drop_link_revoke",
+                description="Stop one of the person's drop links at once, by its id from "
+                "drop_links_list.",
+                parameters={
+                    "type": "object",
+                    "properties": {"id": {"type": "integer"}},
+                    "required": ["id"],
+                },
+                tier=1,
+                source="ira",
+                label="Drop",
+                run=revoke,
                 skill="drop",
             ),
         ]

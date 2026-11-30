@@ -57,6 +57,10 @@ def clean(store: Store, config: RetentionConfig, now: float | None = None) -> di
     drop("invites", "used_at IS NULL AND (revoked_at < ? OR expires_at < ?)", (ended, ended))
     drop("device_pairings", "used_at IS NULL AND expires_at < ?", (ended,))
     drop("pairing_codes", "used_at < ? OR expires_at < ?", (ended, ended))
+    # Drop links: a link and its sends go once it ended (revoked or expired) that long ago.
+    # What was sent through them is in Drop, kept by Drop's own days.
+    drop("drop_link_sends", "expires_at < ?", (ended,))
+    drop("drop_links", "revoked_at < ? OR expires_at < ?", (ended, ended))
     if deleted:
         log.info("retention: %s", ", ".join(f"{n} from {t}" for t, n in sorted(deleted.items())))
     return deleted
