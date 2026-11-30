@@ -1050,6 +1050,14 @@ legend + .skill-row,
 .drop-progress:empty { display: none; }
 .drop-progress li { align-items: center; }
 .drop-progress progress { flex: 1; min-width: 6rem; accent-color: var(--accent); }
+.drop-link-card summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.drop-link-card[open] summary { margin-bottom: var(--s-1); }
+.drop-link-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 10rem); gap: var(--s-2); }
+.drop-link-card form { display: grid; gap: var(--s-3); }
+.drop-link-made { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--radius); background: var(--accent-soft); }
+.drop-link-url { font-family: var(--mono); font-size: var(--text-s); color: var(--accent-soft-text); overflow-wrap: anywhere; }
+.drop-links:empty { display: none; }
+@media (max-width: 420px) { .drop-link-fields { grid-template-columns: 1fr; } }
 .dragging body::after {
   content: "Drop here to send to all your devices";
   position: fixed;

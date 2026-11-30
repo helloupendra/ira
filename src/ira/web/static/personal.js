@@ -1276,9 +1276,127 @@ const IraPersonal = (() => {
         )
       : null;
     paintDrop();
-    // Nothing shared, or no Telegram: left out, never the text "null".
-    body.replaceChildren(...[sharedCard(), form, drop.list, drop.more, telegram].filter(Boolean));
+    // Nothing shared, no Telegram, not the owner: left out, never the text "null".
+    const links = isOwner() ? linksCard() : null;
+    body.replaceChildren(...[sharedCard(), form, links, drop.list, drop.more, telegram].filter(Boolean));
     text.focus();
+  }
+
+  // --- Drop links: a link the owner gives anyone, to send them files and text ---------------
+
+  const LINK_TIMES = [
+    ["1h", "1 hour"],
+    ["24h", "24 hours"],
+    ["7d", "7 days"],
+  ];
+
+  function isOwner() {
+    return Boolean(state.info && state.info.user && state.info.user.role === "owner");
+  }
+
+  function linksCard() {
+    const list = el("ul", { className: "cards drop-links" });
+    const made = el("div", { className: "stack-tight drop-link-made", hidden: true });
+    const error = el("p", { className: "error", role: "alert" });
+    const label = el("input", { type: "text", maxlength: "40", placeholder: "Who it is for (Ramesh)", "aria-label": "Who the link is for" });
+    const time = el(
+      "select",
+      { "aria-label": "How long the link works" },
+      LINK_TIMES.map(([value, words]) => el("option", { value, text: `Works ${words}`, selected: value === "24h" })),
+    );
+    const once = el("input", { type: "checkbox", checked: true });
+    const form = el(
+      "form",
+      { className: "stack-tight" },
+      el("div", { className: "drop-link-fields" }, label, time),
+      el("label", { className: "switch" }, once, el("span", { text: "One send only. Untick: up to 50 sends until it ends." })),
+      el("button", { type: "submit", className: "btn btn-primary", text: "Make link" }),
+      error,
+      made,
+    );
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.textContent = "";
+      try {
+        const link = await call("/v1/me/drop/links", {
+          method: "POST",
+          json: { label: label.value, expires: time.value, once: once.checked },
+        });
+        label.value = "";
+        madeLink(made, link);
+        await paintLinks(list, error);
+      } catch (problem) {
+        error.textContent = problem.message;
+      }
+    });
+    paintLinks(list, error);
+    return el(
+      "details",
+      { className: "card drop-link-card" },
+      el("summary", { text: "Drop link: anyone can send you files" }),
+      el("p", {
+        className: "muted small",
+        text: "Make a link and give it to anyone. Without an account, they can send you photos, files or text, and it lands here. They see nothing of your Drop.",
+      }),
+      form,
+      list,
+    );
+  }
+
+  function madeLink(box, link) {
+    const share =
+      typeof navigator.share === "function"
+        ? el("button", {
+            type: "button",
+            className: "btn btn-ghost",
+            text: "Share",
+            onClick: () => navigator.share({ title: "Ira Drop", text: "Send me files here", url: link.url }).catch(() => {}),
+          })
+        : null;
+    box.replaceChildren(
+      el("p", { className: "drop-link-url breakable", text: link.url }),
+      el("div", { className: "row" }, copyButton(link.url, "Copy", "btn btn-primary"), share),
+      el("p", { className: "muted small", text: "Copy or share it now: Ira shows a link only once." }),
+    );
+    box.hidden = false;
+  }
+
+  async function paintLinks(list, error) {
+    try {
+      const links = await call("/v1/me/drop/links");
+      list.replaceChildren(...links.map((link) => linkCard(link, list, error)));
+    } catch (problem) {
+      error.textContent = problem.message;
+    }
+  }
+
+  function linkCard(link, list, error) {
+    const ends = new Date(Date.parse(link.expires_at)).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    const sends = link.once ? "one send" : `${link.sends} sent, ${link.sends_left} left`;
+    return el(
+      "li",
+      { className: "card" },
+      el("p", { className: "card-title", text: link.label || "Drop link" }),
+      el("p", { className: "muted small", text: `${sends} · works until ${ends}` }),
+      el(
+        "div",
+        { className: "row" },
+        el("button", {
+          type: "button",
+          className: "btn btn-ghost",
+          text: "Revoke",
+          onClick: async () => {
+            if (!window.confirm("Revoke this link? It stops working at once.")) return;
+            try {
+              await call(`/v1/me/drop/links/${encodeURIComponent(link.id)}`, { method: "DELETE" });
+              await paintLinks(list, error);
+            } catch (problem) {
+              error.textContent = problem.message;
+            }
+          },
+        }),
+      ),
+    );
   }
 
   function paintDrop() {
