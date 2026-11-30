@@ -95,6 +95,8 @@ public final class DeviceClient: @unchecked Sendable {
     public var onModeSuggestion: @Sendable (ModeSuggestion) -> Void = { _ in }
     /// An event from one of the person's devices.
     public var onEvent: @Sendable (DeviceEvent) -> Void = { _ in }
+    /// The person's feed: a new item, a category read, a high item answered.
+    public var onFeed: @Sendable (FeedFrame) -> Void = { _ in }
     /// A server's welcome said it takes more tools than the hello may offer so far.
     public var onToolLimit: @Sendable (Int) -> Void = { _ in }
     private let log: IraLog
@@ -502,6 +504,12 @@ public final class DeviceClient: @unchecked Sendable {
                 onModeSuggestion(offer)
             case .event(let event):
                 onEvent(event)
+            case .feed(let arrival):
+                onFeed(.arrived(arrival))
+            case .feedRead(let counts):
+                onFeed(.read(counts))
+            case .feedAck(let id, let counts):
+                onFeed(.answered(id: id, counts: counts))
             case .error(let reason):
                 log.warning("the server said: \(reason)")
             case .welcome, .pong, .other:

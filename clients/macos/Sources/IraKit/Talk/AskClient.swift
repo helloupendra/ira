@@ -53,6 +53,11 @@ public final class AskClient: @unchecked Sendable {
     }
 
     private func send(_ request: URLRequest) async throws -> Data {
+        try await sendFor(request).data
+    }
+
+    /// The answer and its headers, for a route that pages with them.
+    private func sendFor(_ request: URLRequest) async throws -> (data: Data, response: HTTPURLResponse?) {
         let data: Data
         let response: URLResponse
         do {
@@ -64,7 +69,7 @@ public final class AskClient: @unchecked Sendable {
         guard (200..<300).contains(status) else {
             throw Failure(AskClient.detail(data, status: status), status: status)
         }
-        return data
+        return (data, response as? HTTPURLResponse)
     }
 
     /// `GET /v1/info`: the assistant's name, voice providers and the caller's permissions.
@@ -188,13 +193,63 @@ public final class AskClient: @unchecked Sendable {
         ServerActivity.parse(JSONValue.parse(try await send(try request("/v1/me/activity?limit=\(limit)", timeout: 15))) ?? .null)
     }
 
-    /// `POST /v1/ask/stream`: each server-sent event as JSON, in order.
-    public func askStream(_ text: String, conversationID: String?) -> AsyncThrowingStream<JSONValue, Error> {
+    // MARK: Your feed (docs/api.md): the feed's owner only; anyone else gets 404
+
+    /// `GET /v1/me/feed/categories`: the categories with their counts. 404: no feed for this person.
+    public func feedCategories() async throws -> [FeedCategory] {
+        FeedCategory.list(JSONValue.parse(try await send(try request("/v1/me/feed/categories", timeout: 15))) ?? .null)
+    }
+
+    /// `GET /v1/me/feed`: a page of items, newest first, and whether older ones remain.
+    public func feed(category: String?, section: String?, before: FeedItem? = nil, limit: Int = 50) async throws -> (items: [FeedItem], hasMore: Bool) {
+        let path = "/v1/me/feed?" + AskClient.query(AskClient.feedQuery(category: category, section: section, before: before, limit: limit))
+        let (data, response) = try await sendFor(try request(path, timeout: 20))
+        let items = (JSONValue.parse(data)?.arrayValue ?? []).compactMap(FeedItem.init)
+        return (items, response?.value(forHTTPHeaderField: "X-Has-More")?.lowercased() == "true")
+    }
+
+    static func feedQuery(category: String?, section: String?, before: FeedItem?, limit: Int) -> [(String, String)] {
+        var pairs: [(String, String)] = [("limit", String(limit))]
+        if let category { pairs.append(("category", category)) }
+        if let section { pairs.append(("section", section)) }
+        if let before {
+            pairs.append(("before", String(before.at)))
+            pairs.append(("before_id", String(before.id)))
+        }
+        return pairs
+    }
+
+    /// A query string with every value escaped, "+", "&" and "=" too: names may hold them.
+    static func query(_ pairs: [(String, String)]) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return pairs.map { name, value in
+            "\(name)=\(value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")"
+        }.joined(separator: "&")
+    }
+
+    /// `PUT /v1/me/feed/read`: read up to an item; every client of the person hears it.
+    public func markFeedRead(_ mark: FeedReadMark) async throws -> FeedCounts? {
+        FeedCounts(JSONValue.parse(try await send(try request("/v1/me/feed/read", method: "PUT", json: mark.json, timeout: 15))))
+    }
+
+    /// `PUT /v1/me/feed/{id}/ack`: "Theek hai" to a high item.
+    public func ackFeed(_ id: Int) async throws -> FeedCounts? {
+        FeedCounts(JSONValue.parse(try await send(try request("/v1/me/feed/\(id)/ack", method: "PUT", timeout: 15))))
+    }
+
+    /// `POST /v1/ask/stream`: each server-sent event as JSON, in order. With `category`, asked
+    /// from inside that feed category: the answer goes to the category's own conversation.
+    public func askStream(_ text: String, conversationID: String?, category: String? = nil, section: String? = nil) -> AsyncThrowingStream<JSONValue, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     var body: [String: JSONValue] = ["text": .string(text)]
                     if let conversationID { body["conversation_id"] = .string(conversationID) }
+                    if let category {
+                        body["category"] = .string(category)
+                        if let section { body["section"] = .string(section) }
+                    }
                     let request = try self.request("/v1/ask/stream", method: "POST", json: .object(body), timeout: 180)
                     let (bytes, response) = try await self.session.bytes(for: request)
                     let status = (response as? HTTPURLResponse)?.statusCode ?? 0

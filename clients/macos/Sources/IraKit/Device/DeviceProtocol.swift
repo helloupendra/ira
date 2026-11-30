@@ -3,8 +3,9 @@ import Foundation
 /// The device WebSocket's frames (docs/devices.md): JSON text objects told apart by `type`.
 ///
 /// * this Mac -> server: `hello`, `result`, `ping`, `pong`, `bye`;
-/// * server -> this Mac: `welcome`, `call`, `ping`, `pong`, `skills`, `drop`, `error`, and for
-///   the modes (docs/design/modes.md) `mode`, `mode_suggestion` and `event`.
+/// * server -> this Mac: `welcome`, `call`, `ping`, `pong`, `skills`, `drop`, `error`, for
+///   the modes (docs/design/modes.md) `mode`, `mode_suggestion` and `event`, and for the
+///   feed's owner (docs/api.md, "Your feed") `feed`, `feed_read` and `feed_ack`.
 public enum DeviceProtocol {
     public static let maxFrameBytes = 1024 * 1024
     public static let pingSeconds: Double = 30
@@ -30,6 +31,12 @@ public enum DeviceProtocol {
         case modeSuggestion(ModeSuggestion)
         /// Something a device of theirs announced; urgent ones break through every mode.
         case event(DeviceEvent)
+        /// A new item in the person's feed, how loudly to arrive, and its category's counts.
+        case feed(FeedArrival)
+        /// A category was read on some client (this one too): its counts now.
+        case feedRead(FeedCounts)
+        /// A high item was answered ("Theek hai") on some client, with its category's counts.
+        case feedAck(id: Int, counts: FeedCounts?)
         /// A frame of a type this version does not know: ignored.
         case other(String)
     }
@@ -97,6 +104,14 @@ public enum DeviceProtocol {
                 text: String((frame["text"]?.stringValue ?? "").prefix(1000)),
                 at: frame["at"]?.doubleValue,
                 urgent: frame["urgency"]?.stringValue == "urgent"))
+        case "feed":
+            // An item this version cannot read is not a reason to drop the connection.
+            return feedArrival(frame).map(Incoming.feed) ?? .other("feed")
+        case "feed_read":
+            return FeedCounts(frame).map(Incoming.feedRead) ?? .other("feed_read")
+        case "feed_ack":
+            guard let id = frame["id"]?.intValue else { return .other("feed_ack") }
+            return .feedAck(id: id, counts: FeedCounts(frame))
         default: return .other(String(type.prefix(40)))
         }
     }
