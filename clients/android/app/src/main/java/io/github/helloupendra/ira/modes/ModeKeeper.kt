@@ -100,6 +100,11 @@ class ModeKeeper(private val server: () -> String?, private val token: () -> Str
         urgentEvent.value = null
     }
 
+    /** A high feed item was answered, here or on another device: its card goes. */
+    fun answered(feedId: Long) {
+        if (urgentEvent.value?.feed?.id == feedId) urgentEvent.value = null
+    }
+
     /** Haan ([yes]), Abhi nahi, or Roz khud karo ([daily]: Haan, and every open from now on). */
     fun answer(suggestion: Modes.Suggestion, yes: Boolean, daily: Boolean = false) {
         offer.value = null

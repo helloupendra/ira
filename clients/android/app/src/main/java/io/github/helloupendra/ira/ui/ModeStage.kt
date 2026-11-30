@@ -147,6 +147,14 @@ class ModeStage(initial: IraMode) {
         if (docks[mode.ordinal].value != bounds) docks[mode.ordinal].value = bounds
     }
 
+    /**
+     * The object rests at the end of a category's field, for every mode: when the field goes,
+     * so do those docks, and each mode's content says again where its own is.
+     */
+    fun forgetDocks() {
+        for (dock in docks) dock.value = null
+    }
+
     /** How far the new paper has come (0 to 1). */
     fun paper(): Double = if (!changing) 1.0 else if (reduced) ModeMath.clamp(ms.doubleValue / ModeMath.T_REDUCED) else ModeMath.background(ms.doubleValue)
 }

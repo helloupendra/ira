@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.helloupendra.ira.core.DeviceFrame
+import io.github.helloupendra.ira.core.Feed
 import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.Modes
 import io.github.helloupendra.ira.device.LinkState
@@ -96,7 +97,7 @@ private fun T(text: AnnotatedString, color: Color, modifier: Modifier = Modifier
 fun KaamLayer(stage: ModeStage, role: LayerRole, view: TalkView, handlers: TalkHandlers) {
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-        Bar(view, handlers, Modifier.block(stage, role, 0))
+        if (view.feed != null) CategoryBar(IraMode.KAAM, view, handlers, Modifier.bleed(12.dp).block(stage, role, 0)) else Bar(view, handlers, Modifier.block(stage, role, 0))
         Voice(view, stage, handlers, Modifier.block(stage, role, 1, move = false))
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             var index = 2
@@ -401,11 +402,14 @@ private fun Running(view: TalkView, handlers: TalkHandlers, modifier: Modifier) 
 /** URGENT: an alert that breaks through every mode. */
 @Composable
 private fun Urgent(event: DeviceFrame.Event, handlers: TalkHandlers, modifier: Modifier) {
-    Pane("urgent", clock(event.at), modifier, tone = Tone.URGENT) {
+    val feed = event.feed
+    val title = if (feed != null) "${feed.category} · ${feed.section}".lowercase() else "urgent"
+    Pane(title, if (feed != null) Feed.stamp(feed.at).lowercase() + " ist" else clock(event.at), modifier, tone = Tone.URGENT) {
         T(answerText(event.title.ifBlank { event.text }, Term.neg, Term.green), Term.bright)
         if (event.title.isNotBlank() && event.text.isNotBlank()) T(event.text, Term.dim)
         Keys {
-            Key("m", "market mode kholo", handlers.onUrgentMarket, lit = true)
+            // A feed item opens where it is; both answer it.
+            if (feed != null) Key("d", "dekho", handlers.onUrgentOpen, lit = true) else Key("m", "market mode kholo", handlers.onUrgentMarket, lit = true)
             Key("⏎", "theek hai", handlers.onUrgentOk)
         }
     }

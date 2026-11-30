@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
 import io.github.helloupendra.ira.BuildConfig
 import io.github.helloupendra.ira.IraApp
+import io.github.helloupendra.ira.core.Feed
 import io.github.helloupendra.ira.tools.PhoneState
 
 class MainActivity : ComponentActivity() {
@@ -17,6 +18,9 @@ class MainActivity : ComponentActivity() {
 
     /** Bumped when a Drop notification opens Ira: the Drop screen shows. */
     private val dropRequests = mutableIntStateOf(0)
+
+    /** Bumped when a feed notification opens Ira: the talk screen shows, on its category. */
+    private val feedRequests = mutableIntStateOf(0)
 
     /** Between onCreate and the first onResume: the mode was settled in onCreate. */
     private var opening = false
@@ -32,7 +36,7 @@ class MainActivity : ComponentActivity() {
         // Ira always opens in Sukoon; a window rebuilt from its saved state is not an opening.
         if (savedInstanceState == null) app.modes.opened() else app.modes.returned()
         opening = true
-        setContent { IraTheme(app) { IraScreens(app, talkRequests.intValue, dropRequests.intValue) } }
+        setContent { IraTheme(app) { IraScreens(app, talkRequests.intValue, dropRequests.intValue, feedRequests.intValue) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -57,11 +61,23 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_TALK || intent?.action == Intent.ACTION_ASSIST) talkRequests.intValue++
         if (intent?.action == ACTION_DROP) dropRequests.intValue++
+        if (intent?.action == ACTION_FEED) {
+            val app = application as IraApp
+            val category = intent.getStringExtra(EXTRA_CATEGORY)
+            if (!category.isNullOrBlank()) app.feed.open(Feed.Place(category))
+            // Dekho answers the high item it opens, as the talk screen's card does.
+            val ack = intent.getLongExtra(EXTRA_ACK, -1)
+            if (ack >= 0) app.feed.ack(ack)
+            feedRequests.intValue++
+        }
     }
 
     companion object {
         const val ACTION_TALK = "io.github.helloupendra.ira.TALK"
         const val ACTION_DROP = "io.github.helloupendra.ira.DROP"
+        const val ACTION_FEED = "io.github.helloupendra.ira.FEED"
+        const val EXTRA_CATEGORY = "category"
+        const val EXTRA_ACK = "ack"
 
         private var current = java.lang.ref.WeakReference<MainActivity>(null)
 

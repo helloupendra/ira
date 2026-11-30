@@ -133,6 +133,11 @@
             android:name=".drop.CopyReceiver"
             android:exported="false" />
 
+        <!-- Your feed: "Theek hai" on a high item's notification answers it. -->
+        <receiver
+            android:name=".feed.FeedActions"
+            android:exported="false" />
+
         <service
             android:name=".service.ConversationService"
             android:exported="false"

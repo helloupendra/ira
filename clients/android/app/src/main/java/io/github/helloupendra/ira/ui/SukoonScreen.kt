@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.helloupendra.ira.core.DeviceFrame
+import io.github.helloupendra.ira.core.Feed
 import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.Modes
 import io.github.helloupendra.ira.core.Now
@@ -77,18 +78,23 @@ private object Paper {
 @Composable
 fun SukoonLayer(stage: ModeStage, role: LayerRole, view: TalkView, handlers: TalkHandlers) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 26.dp, end = 4.dp).block(stage, role, 0), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                // Only when something is off: a calm screen says nothing about the link.
-                if (view.link !is LinkState.Connected) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Dot(Paper.dim)
-                        HGap(8.dp)
-                        Text(linkWords(view.ui, view.link), fontSize = 13.sp, color = Paper.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (view.feed != null) {
+            // With a feed: Chat, Market, GitHub across the top, in place of the title.
+            CategoryBar(IraMode.SUKOON, view, handlers, Modifier.block(stage, role, 0))
+        } else {
+            Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 26.dp, end = 4.dp).block(stage, role, 0), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    // Only when something is off: a calm screen says nothing about the link.
+                    if (view.link !is LinkState.Connected) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Dot(Paper.dim)
+                            HGap(8.dp)
+                            Text(linkWords(view.ui, view.link), fontSize = 13.sp, color = Paper.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
+                NavIcons(view, handlers, Color(0xFF8A8A90))
             }
-            NavIcons(view, handlers, Color(0xFF8A8A90))
         }
         SetupAndWindow(view, handlers, Modifier.padding(horizontal = 26.dp).block(stage, role, 1))
         // With the keyboard up the pearl makes room for the words; the object follows its dock.
@@ -394,7 +400,9 @@ private fun Urgent(event: DeviceFrame.Event, stage: ModeStage, role: LayerRole, 
     val words = event.title.ifBlank { event.text }
     val more = event.text.takeIf { event.title.isNotBlank() && it.isNotBlank() }
     Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Urgent · ${clock(event.at)}", fontSize = 16.sp, color = Paper.dim, modifier = Modifier.padding(top = 14.dp).block(stage, role, 3))
+        val feed = event.feed
+        val label = if (feed != null) "${feed.category} · ${feed.section} · ${Feed.stamp(feed.at)} IST" else "Urgent · ${clock(event.at)}"
+        Text(label, fontSize = 16.sp, color = if (feed != null) Paper.alert else Paper.dim, modifier = Modifier.padding(top = 14.dp).block(stage, role, 3))
         Text(
             answerText(words, Paper.alert, null),
             fontSize = 30.sp,
@@ -407,7 +415,12 @@ private fun Urgent(event: DeviceFrame.Event, stage: ModeStage, role: LayerRole, 
         )
         more?.let { Text(it, fontSize = 17.sp, lineHeight = 24.sp, color = Paper.dim, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp).block(stage, role, 5)) }
         Gap(30.dp)
-        ModeButton("Market mode kholo", handlers.onUrgentMarket, Paper.alert, Color.White, height = 56.dp, size = 17.sp, modifier = Modifier.fillMaxWidth().block(stage, role, 6))
+        // A Market item offers Market mode; any other feed item opens where it is.
+        if (feed != null && feed.category != "Market") {
+            ModeButton("Dekho", handlers.onUrgentOpen, Paper.alert, Color.White, height = 56.dp, size = 17.sp, modifier = Modifier.fillMaxWidth().block(stage, role, 6))
+        } else {
+            ModeButton("Market mode kholo", handlers.onUrgentMarket, Paper.alert, Color.White, height = 56.dp, size = 17.sp, modifier = Modifier.fillMaxWidth().block(stage, role, 6))
+        }
         Gap(12.dp)
         ModeButton("Theek hai", handlers.onUrgentOk, Color.White, Paper.ink, border = Paper.edge, height = 56.dp, size = 17.sp, modifier = Modifier.fillMaxWidth().block(stage, role, 7))
     }

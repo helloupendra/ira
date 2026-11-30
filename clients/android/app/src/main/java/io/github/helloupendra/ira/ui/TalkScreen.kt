@@ -75,6 +75,7 @@ import io.github.helloupendra.ira.approvals.Fingerprint
 import io.github.helloupendra.ira.core.Actions
 import io.github.helloupendra.ira.core.Approvals
 import io.github.helloupendra.ira.core.Checklist
+import io.github.helloupendra.ira.core.Feed
 import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.Now
 import io.github.helloupendra.ira.core.Permissions
@@ -129,8 +130,17 @@ fun TalkScreen(app: IraApp, talkRequests: Int, onSkills: () -> Unit, onSettings:
     LifecycleResumeEffect(Unit) {
         refresh++
         app.refreshApprovals()
-        onPauseOrDispose { }
+        // The feed: read again on coming back; what is open is read while it shows.
+        app.feed.screen(true)
+        app.feed.refresh()
+        onPauseOrDispose { app.feed.screen(false) }
     }
+    val feedCategories by app.feed.categories.collectAsState()
+    val feedTimeline by app.feed.timeline.collectAsState()
+    val feed = feedCategories?.takeIf { it.isNotEmpty() }?.let { FeedView(it, feedTimeline) }
+    val place = feed?.place
+    // Back from a category goes to Chat.
+    BackHandler(enabled = place != null) { app.feed.open(null) }
     // Which of the person's devices are on, for Now; none shown when it can't be read.
     LaunchedEffect(refresh) {
         devices =
@@ -321,7 +331,9 @@ fun TalkScreen(app: IraApp, talkRequests: Int, onSkills: () -> Unit, onSettings:
         if (text.isEmpty() || sending) return
         sending = true
         sendError = null
-        app.send(text) { error ->
+        // Inside a category the question goes to that category's own conversation.
+        val ask: (String, (String?) -> Unit) -> Unit = if (place != null) app.feed::ask else app::send
+        ask(text) { error ->
             sending = false
             if (error == null) {
                 // Ira has it: clear the field, unless the person typed on meanwhile.
@@ -380,6 +392,7 @@ fun TalkScreen(app: IraApp, talkRequests: Int, onSkills: () -> Unit, onSettings:
             suggestion = suggestion,
             market = market,
             canNew = (lines.isNotEmpty() || ui.step != null) && !(ui.mode == TalkMode.LIVE && ui.status != CallStatus.Ended),
+            feed = feed,
         )
     val handlers =
         TalkHandlers(
@@ -394,12 +407,28 @@ fun TalkScreen(app: IraApp, talkRequests: Int, onSkills: () -> Unit, onSettings:
             onCancel = { app.endCall() },
             onOpenAppSettings = { openAppSettings(context) },
             onResultClose = { result = null },
-            onUrgentOk = { app.modes.dismissUrgent() },
+            // A high feed item is answered by any of its buttons, on every device.
+            onUrgentOk = {
+                urgent?.feed?.let { app.feed.ack(it.id) }
+                app.modes.dismissUrgent()
+            },
             onUrgentMarket = {
+                urgent?.feed?.let { app.feed.ack(it.id) }
                 app.modes.dismissUrgent()
                 app.modes.choose(IraMode.MARKET)
             },
             onSuggestion = { yes, daily -> suggestion?.let { app.modes.answer(it, yes, daily) } },
+            onUrgentOpen = {
+                urgent?.feed?.let {
+                    app.feed.ack(it.id)
+                    app.feed.open(Feed.Place(it.category))
+                }
+                app.modes.dismissUrgent()
+            },
+            onPlace = { app.feed.open(it) },
+            onAck = { app.feed.ack(it) },
+            onOlder = { app.feed.older() },
+            onRetry = { app.feed.retry() },
         )
 
     Box(Modifier.fillMaxSize()) {
@@ -424,10 +453,15 @@ fun TalkScreen(app: IraApp, talkRequests: Int, onSkills: () -> Unit, onSettings:
                         ui.status == CallStatus.Speaking -> "Stop: talk to Ira"
                         else -> "End: talk to Ira"
                     },
-                onMic = talkTap,
+                // Talking goes on in Chat, where the call's words show.
+                onMic = {
+                    if (place != null) app.feed.open(null)
+                    talkTap()
+                },
                 onSend = { send() },
                 sending = sending,
                 onPick = { app.modes.choose(it) },
+                place = place,
             )
         }
         if (setupOpen && setup) {
@@ -526,10 +560,15 @@ fun TalkStage(stage: ModeStage, view: TalkView, handlers: TalkHandlers, warmth: 
                             }
                         CompositionLocalProvider(LocalPresence provides presenceFor(layer)) {
                             Box(Modifier.fillMaxSize().then(if (role == LayerRole.OUT) Modifier.takeNoTouches() else Modifier)) {
-                                when (layer) {
-                                    IraMode.SUKOON -> SukoonLayer(stage, role, view, handlers)
-                                    IraMode.KAAM -> KaamLayer(stage, role, view, handlers)
-                                    IraMode.MARKET -> MarketLayer(stage, role, view, handlers)
+                                // A category open takes the place of the mode's conversation, in the mode's look.
+                                if (view.feed?.place != null) {
+                                    FeedLayer(stage, role, layer, view, handlers)
+                                } else {
+                                    when (layer) {
+                                        IraMode.SUKOON -> SukoonLayer(stage, role, view, handlers)
+                                        IraMode.KAAM -> KaamLayer(stage, role, view, handlers)
+                                        IraMode.MARKET -> MarketLayer(stage, role, view, handlers)
+                                    }
                                 }
                             }
                         }
@@ -576,6 +615,8 @@ internal fun Foot(
     onSend: () -> Unit,
     sending: Boolean,
     onPick: (IraMode) -> Unit,
+    /** The feed category on screen: the field asks about it, and Ira's object rests at its end. */
+    place: Feed.Place? = null,
 ) {
     // The foot is the last part the new paper reaches: it takes the new look once the paper is nearly there.
     val b = stage.paper().toFloat()
@@ -603,13 +644,19 @@ internal fun Foot(
             style = askStyle(look),
             value = typed,
             onValueChange = onTyped,
-            placeholder = if (look == IraMode.KAAM) "ask ${ui.assistant.lowercase()} anything" else "Ask ${ui.assistant} anything, or just start talking…",
+            placeholder =
+                when {
+                    place != null -> askAbout(look, place)
+                    look == IraMode.KAAM -> "ask ${ui.assistant.lowercase()} anything"
+                    else -> "Ask ${ui.assistant} anything, or just start talking…"
+                },
             micIcon = painterResource(micIcon),
             micLabel = micLabel,
             onMic = onMic,
             onSend = onSend,
             sending = sending,
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+            trailing = if (place != null) ({ FieldObject(stage, micLabel, onMic) }) else null,
         )
         // While the keyboard is up the switcher steps aside, for the words.
         if (!WindowInsets.isImeVisible) ModeSwitcher(stage.to, ink, onPick, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))

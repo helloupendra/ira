@@ -21,6 +21,7 @@ import io.github.helloupendra.ira.store.Settings
 import io.github.helloupendra.ira.device.DeviceLink
 import io.github.helloupendra.ira.device.LinkState
 import io.github.helloupendra.ira.drop.DropBox
+import io.github.helloupendra.ira.feed.FeedKeeper
 import io.github.helloupendra.ira.modes.ModeKeeper
 import io.github.helloupendra.ira.service.ConversationService
 import io.github.helloupendra.ira.tools.PhoneState
@@ -60,6 +61,10 @@ class IraApp : Application() {
 
     /** Sukoon, Kaam or Market: what the talk screen looks like, kept with the server. */
     lateinit var modes: ModeKeeper
+        private set
+
+    /** The person's feed (Market, GitHub), when their Ira keeps one for them. */
+    lateinit var feed: FeedKeeper
         private set
 
     private val main = Handler(Looper.getMainLooper())
@@ -182,6 +187,8 @@ class IraApp : Application() {
         tools = PhoneTools(this)
         drop = DropBox(this)
         modes = ModeKeeper({ settings.server }, { secrets.token() })
+        feed = FeedKeeper(this)
+        feed.notices.watchScreen()
         skills.value = settings.skillsOn
         themeChoice.value = ThemeChoice.from(settings.theme)
         ProcessLifecycleOwner.get().lifecycle.addObserver(
@@ -200,7 +207,9 @@ class IraApp : Application() {
         secrets.saveToken(paired.token)
         settings.savePairing(paired)
         skills.value = paired.skills.toSet()
+        feed.clear()
         rebuildLink()
+        feed.refresh()
     }
 
     /**
@@ -245,6 +254,7 @@ class IraApp : Application() {
         val current = link ?: buildLink()
         link = null
         val finish = {
+            feed.clear()
             secrets.clear()
             settings.forgetPairing()
             skills.value = emptySet()
@@ -431,9 +441,11 @@ class IraApp : Application() {
                 onConnected = {
                     drop.catchUp()
                     modes.returned()
+                    feed.refresh() // what was read or answered meanwhile, elsewhere
                 },
                 onMode = { modes.onMode(it) },
                 onSuggestion = { modes.onSuggestion(it) },
+                onFeed = { feed.onFrame(it) },
             )
         link = created
         mirror?.cancel()
@@ -442,6 +454,9 @@ class IraApp : Application() {
     }
 
     private fun showEvent(event: DeviceFrame.Event) {
+        // A high feed item came as a feed frame just before: its card and notice are made from
+        // that (they can be answered, and say nothing on a locked screen).
+        if (event.event == FEED_ALERT && feed.active) return
         modes.onEvent(event)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(EVENTS, "Ira's news", NotificationManager.IMPORTANCE_DEFAULT))
@@ -454,6 +469,13 @@ class IraApp : Application() {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(event.text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .apply {
+                    // A feed alert's title is its category and section: all a locked screen shows.
+                    if (event.event == FEED_ALERT) {
+                        setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                        setPublicVersion(NotificationCompat.Builder(this@IraApp, EVENTS).setSmallIcon(R.drawable.ic_ira).setContentTitle(event.title).build())
+                    }
+                }
                 .build()
         if (PhoneState.has(this, android.Manifest.permission.POST_NOTIFICATIONS)) {
             nm.notify((System.currentTimeMillis() % 100_000).toInt() + 100, notification)
@@ -463,5 +485,6 @@ class IraApp : Application() {
     private companion object {
         const val LINGER_MS = 30_000L
         const val EVENTS = "ira_events"
+        const val FEED_ALERT = "feed_alert"
     }
 }

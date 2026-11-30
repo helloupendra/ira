@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.helloupendra.ira.core.DeviceFrame
+import io.github.helloupendra.ira.core.Feed
 import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.Market
 import io.github.helloupendra.ira.core.Modes
@@ -92,9 +93,15 @@ private object Halo {
 fun MarketLayer(stage: ModeStage, role: LayerRole, view: TalkView, handlers: TalkHandlers) {
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp).block(stage, role, 0), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Chip(view.market, view.link) }
-            NavIcons(view, handlers, Halo.dim)
+        if (view.feed != null) {
+            // With a feed: the categories across the top, and the market's chip under them.
+            CategoryBar(IraMode.MARKET, view, handlers, Modifier.bleed(18.dp).block(stage, role, 0))
+            Box(Modifier.fillMaxWidth().height(28.dp).padding(start = 18.dp).block(stage, role, 0), contentAlignment = Alignment.CenterStart) { Chip(view.market, view.link) }
+        } else {
+            Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp).block(stage, role, 0), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Chip(view.market, view.link) }
+                NavIcons(view, handlers, Halo.dim)
+            }
         }
         Box(Modifier.fillMaxWidth().height(264.dp)) {
             Box(Modifier.align(Alignment.Center)) { Dock(stage, IraMode.MARKET, 264.dp) }
@@ -379,11 +386,15 @@ private fun Running(view: TalkView, handlers: TalkHandlers, modifier: Modifier) 
 /** An urgent alert, in Market's look. */
 @Composable
 private fun Urgent(event: DeviceFrame.Event, handlers: TalkHandlers, modifier: Modifier) {
+    val feed = event.feed
     Glass(modifier, Halo.hot, Halo.hotEdge) {
-        CardLabel("Urgent · ${clock(event.at)}", Halo.down, shield = true)
+        CardLabel(if (feed != null) "${feed.category} · ${feed.section} · ${Feed.stamp(feed.at)} IST" else "Urgent · ${clock(event.at)}", Halo.down, shield = true)
         Text(answerText(event.title.ifBlank { event.text }, Halo.down, Halo.up), color = Halo.ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 9.dp))
         if (event.title.isNotBlank() && event.text.isNotBlank()) Text(event.text, color = Halo.dim, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
-        ModeButton("Theek hai", handlers.onUrgentOk, Color.Transparent, Halo.ink, border = Halo.button, modifier = Modifier.padding(top = 12.dp))
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (feed != null) ModeButton("Dekho", handlers.onUrgentOpen, Halo.button, Halo.ink)
+            ModeButton("Theek hai", handlers.onUrgentOk, Color.Transparent, Halo.ink, border = Halo.button)
+        }
     }
 }
 

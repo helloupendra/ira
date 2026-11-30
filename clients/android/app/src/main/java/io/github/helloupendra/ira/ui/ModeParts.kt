@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import io.github.helloupendra.ira.R
 import io.github.helloupendra.ira.core.ActionCard
 import io.github.helloupendra.ira.core.DeviceFrame
+import io.github.helloupendra.ira.core.Feed
 import io.github.helloupendra.ira.core.Figures
 import io.github.helloupendra.ira.core.IraMode
 import io.github.helloupendra.ira.core.Markup
@@ -113,6 +114,8 @@ class TalkView(
     val suggestion: Modes.Suggestion?,
     val market: ModeKeeper.MarketRead,
     val canNew: Boolean,
+    /** The person's feed (Market, GitHub): null when they have none. */
+    val feed: FeedView? = null,
 ) {
     val listening: Boolean
         get() = ui.listening && ui.status != CallStatus.Ended
@@ -141,6 +144,15 @@ class TalkHandlers(
     val onUrgentMarket: () -> Unit,
     /** Haan, Abhi nahi, Roz khud karo. */
     val onSuggestion: (yes: Boolean, daily: Boolean) -> Unit,
+    /** Dekho: the urgent feed item's category, and the item answered. */
+    val onUrgentOpen: () -> Unit = {},
+    /** Chat (null), or a category and section of the feed. */
+    val onPlace: (Feed.Place?) -> Unit = {},
+    /** Theek hai on a high feed item. */
+    val onAck: (Long) -> Unit = {},
+    /** The page of feed items before the oldest shown. */
+    val onOlder: () -> Unit = {},
+    val onRetry: () -> Unit = {},
 )
 
 // The look.
@@ -340,6 +352,8 @@ fun ModeAsk(
     onSend: () -> Unit,
     sending: Boolean,
     modifier: Modifier = Modifier,
+    /** In place of the mic, always there (Ira's object inside a category); Send shows before it while typing. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val typing = value.isNotBlank()
     Row(
@@ -363,17 +377,20 @@ fun ModeAsk(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Box(
-            Modifier
-                .size(42.dp)
-                .clip(style.buttonShape)
-                .background(style.button.copy(alpha = if (sending) 0.5f else 1f))
-                .clickable(enabled = !sending, onClick = if (typing) onSend else onMic)
-                .semantics { contentDescription = if (typing) "Send" else micLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(if (typing) painterResource(R.drawable.ic_send) else micIcon, contentDescription = null, tint = style.icon, modifier = Modifier.size(20.dp))
+        if (trailing == null || typing) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(style.buttonShape)
+                    .background(style.button.copy(alpha = if (sending) 0.5f else 1f))
+                    .clickable(enabled = !sending, onClick = if (typing) onSend else onMic)
+                    .semantics { contentDescription = if (typing) "Send" else micLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (typing) painterResource(R.drawable.ic_send) else micIcon, contentDescription = null, tint = style.icon, modifier = Modifier.size(20.dp))
+            }
         }
+        trailing?.invoke()
     }
 }
 

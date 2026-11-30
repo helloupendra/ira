@@ -66,10 +66,11 @@ enum class Screen { Talk, Skills, Settings, Approvals, Drop }
 const val PRIVACY_URL = "https://helloupendra.github.io/ira/docs/privacy/"
 
 @Composable
-fun IraScreens(app: IraApp, talkRequests: Int, dropRequests: Int = 0) {
+fun IraScreens(app: IraApp, talkRequests: Int, dropRequests: Int = 0, feedRequests: Int = 0) {
     var paired by remember { mutableStateOf(app.paired) }
     var screen by remember { mutableStateOf(Screen.Talk) }
     LaunchedEffect(dropRequests) { if (dropRequests > 0 && paired) screen = Screen.Drop }
+    LaunchedEffect(feedRequests) { if (feedRequests > 0 && paired) screen = Screen.Talk }
     // The talk screen takes its mode's look, to the edges; the other screens the person's theme.
     val mode by app.modes.mode.collectAsState()
     val choice by app.theme.collectAsState()
