@@ -293,7 +293,8 @@ async def send_file(
         if upload is None or isinstance(upload, str):
             raise HTTPException(400, detail="send the file as the multipart field 'file'")
         source = upload.file
-        size = source.seek(0, os.SEEK_END)
+        source.seek(0, os.SEEK_END)
+        size = source.tell()
         source.seek(0)
         try:
             item, done = await asyncio.to_thread(
