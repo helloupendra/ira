@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wakeWatch: Any?
     private var workWatch: Any?
     private var approvalWatch: Any?
+    private var feedWatch: Any?
     private var markTimer: Timer?
     private var markFrame = 0
     private var observers: [NSObjectProtocol] = []
@@ -95,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return NSApp.isActive && self.main.window.isKeyWindow
         }
         modes.openChat = { [weak self] in self?.main.show(.chat) }
+        startFeed()
         modes.hotKeyText = { [weak self] in self?.hotKeyText ?? "⌥Space" }
         model.onModeFrame = { [weak self] in self?.modes.follow($0) }
         model.onModeSuggestion = { [weak self] in self?.modes.suggest($0) }
@@ -110,6 +112,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             modeKeys.append(key)
         }
+    }
+
+    // MARK: The feed
+
+    /// The person's feed in the window, and in the modes: counts on the island and in Kaam,
+    /// a high item as the urgent alert that waits for "Theek hai".
+    private func startFeed() {
+        let feed = model.feed
+        ScreenLock.shared.start()
+        modes.feed = feed
+        modes.openCategory = { [weak self] name in self?.main.show(category: name) }
+        modes.showingCategory = { [weak self] name in self?.main.showing(category: name) ?? false }
+        feed.onScreen = { [weak self] name in self?.main.showing(category: name) ?? false }
+        feed.onArrival = { [weak self] in self?.modes.feedArrived($0) }
+        feed.onAnswered = { [weak self] in self?.modes.feedAnswered($0) }
+        feed.onCategories = { [weak self] in self?.modes.feedWaiting($0) }
+        feedWatch = feed.$book.combineLatest(feed.$available).receive(on: RunLoop.main).sink { [weak self] book, available in
+            guard let deck = self?.modes.deck else { return }
+            let shown = available ? book.categories : []
+            if deck.feed != shown { deck.feed = shown }
+        }
+        // The window comes forward on a category: what is in it now is read.
+        observers.append(NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: main.window, queue: .main) { _ in
+            MainActor.assumeIsolated { feed.viewed() }
+        })
+        if model.paired { Task { await feed.refresh() } }
     }
 
     static func modeKeyCode(_ mode: IraMode) -> UInt32 {

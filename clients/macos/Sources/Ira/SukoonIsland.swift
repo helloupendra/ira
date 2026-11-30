@@ -76,6 +76,7 @@ struct SukoonIsland: View {
                 pearl
                 VStack(alignment: .leading, spacing: 4) {
                     words
+                    if deck.urgent == nil, !waiting.isEmpty { categoryChips }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -140,16 +141,24 @@ struct SukoonIsland: View {
     /// an event; or, with nothing yet, how to talk to it.
     @ViewBuilder private var words: some View {
         if let urgent = deck.urgent {
-            small("Urgent" + (urgent.at.map { " · " + Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? ""))
+            small((urgent.place ?? "Urgent") + (urgent.at.map { " · " + Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? ""))
             large(AnswerText.attributed(urgent.title.isEmpty ? urgent.text : urgent.title, down: Palette.down, up: Palette.up), lines: 4)
             if !urgent.title.isEmpty && !urgent.text.isEmpty {
                 Text(urgent.text).font(.system(size: 13)).foregroundStyle(Palette.dim).lineLimit(2)
             }
             HStack(spacing: 10) {
-                Button { actions.choose(.market) } label: {
-                    islandButton("Market mode kholo", filled: true, fill: Palette.urgent, ink: .white, width: nil)
+                if let category = urgent.category, category != "Market" {
+                    // Not the market's: look at it where it was filed.
+                    Button { actions.openCategory(category) } label: {
+                        islandButton("Dekho", filled: true, fill: Palette.urgent, ink: .white, width: nil)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button { actions.choose(.market) } label: {
+                        islandButton("Market mode kholo", filled: true, fill: Palette.urgent, ink: .white, width: nil)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 Button { actions.dismissUrgent() } label: {
                     islandButton("Theek hai", filled: false, width: nil)
                 }
@@ -186,6 +195,32 @@ struct SukoonIsland: View {
                     .foregroundStyle(Palette.ink)
             }
         }
+    }
+
+    /// The categories with something new, as the design's island shows them: "Market 2".
+    private var waiting: [FeedCategory] { deck.feed.filter { $0.unread > 0 || $0.high > 0 } }
+
+    private var categoryChips: some View {
+        HStack(spacing: 8) {
+            ForEach(waiting) { category in
+                Button { actions.openCategory(category.name) } label: {
+                    HStack(spacing: 6) {
+                        Text(category.name).foregroundStyle(Palette.ink.opacity(0.85))
+                        Text("\(max(category.unread, category.high))")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(category.high > 0 ? Palette.down : Palette.up)
+                    }
+                    .font(.system(size: 13))
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.white.opacity(0.07)))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Open \(category.name) in Ira's window")
+            }
+        }
+        .padding(.top, 8)
     }
 
     private func islandButton(_ title: String, filled: Bool, fill: Color = Palette.ink, ink: Color = .black, width: CGFloat? = 84) -> some View {

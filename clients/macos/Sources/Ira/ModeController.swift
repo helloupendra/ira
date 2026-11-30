@@ -26,6 +26,12 @@ final class ModeController: NSObject {
     var mainWindowInFront: () -> Bool = { false }
     /// Open the main window on Chat.
     var openChat: () -> Void = {}
+    /// Open the main window on a category of the feed.
+    var openCategory: (String) -> Void = { _ in }
+    /// The main window shows this category now.
+    var showingCategory: (String) -> Bool = { _ in false }
+    /// The person's feed: "Theek hai" to a high item is sent through it.
+    weak var feed: FeedModel?
     /// The shortcut that brings Ira forward, as text ("⌥Space").
     var hotKeyText: () -> String = { "⌥Space" }
 
@@ -66,6 +72,7 @@ final class ModeController: NSObject {
             dismissUrgent: { [weak self] in self?.dismissUrgent() },
             stopTask: { [weak self] id in Task { await self?.model.stopTask(id) } },
             openChat: { [weak self] in self?.openChat() },
+            openCategory: { [weak self] in self?.openCategory($0) },
             hoverIsland: { [weak self] in self?.hover($0) },
             closeIsland: { [weak self] in self?.holdIsland(0) })
     }
@@ -202,8 +209,54 @@ final class ModeController: NSObject {
         updateIsland()
     }
 
+    /// "Theek hai": a feed item's answer goes to the server, so it stops waiting everywhere.
     func dismissUrgent() {
+        if let id = deck.urgent?.feedID, let feed { Task { await feed.answer(id) } }
         deck.urgent = nil
+    }
+
+    // MARK: The feed
+
+    /// A new feed item, arriving as loudly as the server said for the person's mode. A high
+    /// one breaks through every mode and waits for "Theek hai"; on a locked screen a notice
+    /// names only its category and section.
+    func feedArrived(_ arrival: FeedArrival) {
+        let item = arrival.item
+        let place = "\(item.category) · \(item.section)"
+        if item.waiting {
+            deck.urgent = DeviceEvent(
+                event: "feed_alert", title: item.title, text: item.body.components(separatedBy: "\n").first ?? "", at: item.at,
+                urgent: true, feedID: item.id, category: item.category, section: item.section)
+            Notifier.post(title: place, body: ScreenLock.shared.locked ? "High" : item.title)
+            if stage.shown != .sukoon, stage.change == nil { showWindow(activate: false) }
+            updateIsland()
+            return
+        }
+        guard arrival.deliver != .quiet else { return }
+        deck.events.insert(DeviceEvent(event: "feed", title: place, text: item.title, at: item.at, category: item.category, section: item.section), at: 0)
+        if deck.events.count > 30 { deck.events.removeLast(deck.events.count - 30) }
+        guard arrival.deliver == .now else { return }  // batch: shown where the look lists them, not announced
+        // At once: a notice, unless Ira's window shows that category or a mode window is in front.
+        let seen = showingCategory(item.category) || (NSApp.isActive && (windowController?.window.isKeyWindow ?? false))
+        if !seen {
+            Notifier.post(title: place, body: ScreenLock.shared.locked ? "New in \(item.category)" : item.title)
+        }
+        if stage.shown == .sukoon { holdIsland(8) }
+    }
+
+    /// A high item was answered here or on another client: its alert goes.
+    func feedAnswered(_ id: Int) {
+        if deck.urgent?.feedID == id { deck.urgent = nil }
+    }
+
+    /// The categories were read: an unanswered high item still waits (from before Ira opened,
+    /// or while it was offline), so it shows, without a notice.
+    func feedWaiting(_ categories: [FeedCategory]) {
+        guard deck.urgent == nil, let category = categories.first(where: { $0.urgent != nil }), let urgent = category.urgent else { return }
+        deck.urgent = DeviceEvent(
+            event: "feed_alert", title: urgent.title, text: "", at: urgent.at, urgent: true,
+            feedID: urgent.id, category: category.name, section: urgent.section)
+        updateIsland()
     }
 
     /// The connection to the server is back: send it what it missed, or read what changed.
@@ -720,7 +773,7 @@ final class ModeController: NSObject {
             window.makeFirstResponder(nil)
             return true
         }
-        guard !editing, let key = event.charactersIgnoringModifiers?.lowercased().first, "ynsdlmkhrax".contains(key) else { return false }
+        guard !editing, let key = event.charactersIgnoringModifiers?.lowercased().first, "ynsdlmkhraxo".contains(key) else { return false }
         keys.send(key)
         return true
     }

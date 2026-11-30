@@ -118,9 +118,10 @@ You can change any of these in **System Settings → Privacy & Security**.
 
 ## The window
 
-On the left, the sidebar: **Chat**, **Drop**, **This Mac** and **Settings**,
-and under **Today** the conversations you had today (here, in the web app or
-on your phone): click one to carry on with it.
+On the left, the sidebar: **Chat**, your feed's categories (**Market**,
+**GitHub**) when you have a [feed](#your-feed-market-and-github), **Drop**,
+**This Mac** and **Settings**, and under **Today** the conversations you had
+today (here, in the web app or on your phone): click one to carry on with it.
 
 - **Chat** is the conversation, full size, with the Ask field and the mic at
   the bottom. **New conversation** and **What I read** are at the top.
@@ -139,6 +140,40 @@ bring the window back. **Quit Ira** (Cmd-Q, the Dock's menu, or the four
 bars' right-click menu) stops it. The four bars are a shortcut only: a click
 opens the window, and a right-click offers **Open Ira**, the three
 [modes](#modes-sukoon-kaam-and-market) and **Quit Ira**.
+
+## Your feed: Market and GitHub
+
+If your Ira keeps a [feed](../personal-assistant.md#your-feed-messages-from-your-own-systems)
+for your account (a trading desk's alerts, your GitHub activity), each of its
+categories is in the sidebar next to Chat, with a count of what is new: red
+while a **high** item waits for you. Nobody else's Ira for Mac shows any of
+it: for every other account the server answers that there is no feed, and the
+sidebar stays as it was.
+
+- **A category is one timeline**, newest first, with its sections as chips
+  above it (All, Trades, Risk, System…), each with what is new in it. Times
+  are India's (IST), under a line for each day. Each item shows its time, its
+  section, its title and the start of its body; click it to read it all, with
+  its bold, code and links as sent (only `http`, `https` and `mailto` links;
+  any other tag is dropped and its words kept).
+- **Five looks.** Read; unread (a green dot); just arrived ("now"); **warn**
+  (amber); **high** (red), which waits for **Theek hai**. Reading a high item
+  is not enough: it counts until someone answers it, here or on another of
+  your devices.
+- **Read once, read everywhere.** Opening a category, or a section of it,
+  marks it read on your Ira, and its count clears on every device; a read on
+  your phone or the web clears it here.
+- **Ask from inside it.** The field at the foot asks Ira about that category
+  ("aaj kitne trades hue?"). The answer stays in the category's own
+  conversation, not in Chat, and names the items it used: click one to see it.
+- **In the modes.** A high item breaks through in every mode as the urgent
+  alert (Market items offer **Market mode kholo**, others **Dekho**), and
+  **Theek hai** there answers it. The Sukoon island shows the categories with
+  something new; Kaam has a **categories** pane; Market mode shows the newest
+  Market items as a tape under the ring. How loudly an item arrives is your
+  Ira's call for your mode (at once, batched or only counted).
+- **On a locked screen** a notice names only the category and the section
+  (and "High"); what it says waits until you unlock.
 
 ## Modes: Sukoon, Kaam and Market
 
@@ -622,6 +657,7 @@ SDKs make a macro whose plugin ships with Xcode only.
 | `Sources/IraKit/Voice/`, `Talk/` | `VoiceTransport`: live voice over `/v1/voice/live` ([Real-time voice](../realtime.md), protocol 1) with the device token, or the HTTP API with the same token (tried again on the next mic press); the energy voice detector; sentence splitting |
 | `Sources/Ira/` | the app: its window (a SwiftUI sidebar with Chat, Drop, This Mac and Settings), the menu bar and the four-bar icon, the global hotkey (Carbon, so no Accessibility permission), microphone and speaker on one `AVAudioEngine` with echo cancellation. `IRA_SNAPSHOT=<folder>` draws the window into PNGs without showing it, for docs and reviews; `scripts/snapshots.sh <folder> [pairing link]` does it with a test build ("Ira Test", `in.ira.mac.test`) that asks for no permission and leaves nothing behind (its Keychain item, settings, permissions and LaunchServices entry go after the run), so System Settings never lists a second Ira |
 | `Sources/IraKit/Modes/`, `Sources/Ira/Mode*.swift`, `SukoonIsland`, `KaamLook`, `MarketLook` | the modes: `IraObject` is the approved design's engine.js ported number for number (tested against values engine.js printed, `Fixtures/engine-golden.json`), `ModeMachine` what each switch does (open in Sukoon, PUT by hand, follow the server, leave an old server alone), the market feed's formatting (Indian digit grouping, never "closed"); in the app, `ObjectCanvas` draws the object, `ModeController` plays a change (an overlay carries the object between the island and the window) and reads prices only while a look shows them. `IRA_SNAPSHOT_MODES=<folder>` draws every look and change from sample lines, with no Keychain, pairing or server |
+| `Sources/IraKit/Feed/`, `Sources/Ira/Feed*.swift` | your feed: `FeedItem`, `FeedCategory` and the `feed`, `feed_read` and `feed_ack` frames decoded; `FeedBook` mirrors the server's counts and read marks (what a category or section sends as `PUT /v1/me/feed/read`, which items show unread); `TelegramText` reads Telegram's HTML from an allow-list into styled runs, never through an HTML engine; in the app, `FeedModel` loads, pages, marks read, answers (`Theek hai`) and asks from inside a category, and `FeedPane` draws it. The mode snapshots draw it too (`feed-*.png`) |
 | `Tests/IraKitTests/` | pairing against a URLProtocol stub, device and live-voice frames against a fake WebSocket, the deny list, a tiny `.docx` fixture, a PDF drawn in the test, tool schemas and deadlines, the browser scripts, the routine readings, taking over the companion, the wake phrase, and the voice detector on synthetic audio. No test opens a network connection |
 | `Tests/IraAppTests/` | the window and menus: the standard menu bar, Cmd-V reaching the Ask field through the Edit menu (with the pasteboard put back after), the four bars' menu (Open, the three modes, Quit), the modes' keys, the pane kept for the next launch; the modes' looks: what leaves and arrives when in a change, where the object travels, the terminal's clock and log |
 

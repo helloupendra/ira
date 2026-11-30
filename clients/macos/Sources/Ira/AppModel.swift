@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     let conversation: Conversation
     /// The person's Drop: the menu's inbox, and what arrives from their other devices.
     let drop: DropBox
+    /// The person's feed (Market, GitHub): only for the feed's owner; hidden for everyone else.
+    let feed: FeedModel
     let permissions = PermissionCenter()
     /// An approval window open for this Mac, after a PIN on a control step.
     let approvals: ApprovalMonitor
@@ -62,7 +64,9 @@ final class AppModel: ObservableObject {
         self.conversation = Conversation(settings: settings, secrets: secrets)
         self.drop = DropBox(settings: settings, secrets: secrets)
         self.approvals = ApprovalMonitor(settings: settings, secrets: secrets)
+        self.feed = FeedModel()
         conversation.onConfirmed = { [weak self] in Task { await self?.approvals.refresh() } }
+        feed.client = { [weak self] in self?.serverClient() }
         trackFrontApp()
         lookForCompanion()
         route()
@@ -242,6 +246,8 @@ final class AppModel: ObservableObject {
                 await self.approvals.refresh()
                 await self.drop.catchUp()
                 self.onConnected?()
+                // What the feed missed while the connection was down, and whether there is one.
+                await self.feed.reconnected()
             }
         }
         client.onMode = { [weak self] state in
@@ -255,6 +261,9 @@ final class AppModel: ObservableObject {
         }
         client.onDrop = { [weak self] change in
             Task { @MainActor in self?.drop.handle(change) }
+        }
+        client.onFeed = { [weak self] frame in
+            Task { @MainActor in self?.feed.handle(frame) }
         }
         device = client
         startRoutine(client)

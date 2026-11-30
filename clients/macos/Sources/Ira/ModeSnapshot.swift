@@ -43,6 +43,7 @@ enum ModeSnapshot {
 
         films(into: folder)
         looks(scene, into: folder)
+        feed(scene, into: folder)
         changes(scene, into: folder)
 
         defaults.removePersistentDomain(forName: suite)

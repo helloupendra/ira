@@ -112,13 +112,31 @@ public struct DeviceEvent: Equatable, Sendable {
     public let text: String
     public let at: Double?
     public let urgent: Bool
+    /// A high item of the person's feed: answering it ("Theek hai") is sent to the server.
+    public let feedID: Int?
+    /// Where it was filed in the feed ("Market", "Risk"): what a locked screen may show.
+    public let category: String?
+    public let section: String?
 
-    public init(event: String, title: String, text: String, at: Double? = nil, urgent: Bool = false) {
+    public init(
+        event: String, title: String, text: String, at: Double? = nil, urgent: Bool = false,
+        feedID: Int? = nil, category: String? = nil, section: String? = nil
+    ) {
         self.event = event
         self.title = title
         self.text = text
         self.at = at
         self.urgent = urgent
+        self.feedID = feedID
+        self.category = category
+        self.section = section
+    }
+
+    /// "Market · Risk" for a feed item, else nil.
+    public var place: String? {
+        guard let category else { return nil }
+        guard let section, !section.isEmpty else { return category }
+        return "\(category) · \(section)"
     }
 }
 

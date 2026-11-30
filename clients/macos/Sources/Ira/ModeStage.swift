@@ -295,6 +295,8 @@ final class ModeDeck: ObservableObject {
     @Published var level: Double?
     /// The Kaam window's ask line has the keyboard (y / n / d are typed, not keys).
     @Published var typing = false
+    /// The person's feed categories and their counts; empty when there is no feed for them.
+    @Published var feed: [FeedCategory] = []
 
     var runningTasks: [TaskRow] { tasks.filter(\.live) }
 
@@ -315,6 +317,8 @@ struct ModeActions {
     var dismissUrgent: () -> Void = {}
     var stopTask: (String) -> Void = { _ in }
     var openChat: () -> Void = {}
+    /// Open Ira's window on a category of the feed ("Dekho").
+    var openCategory: (String) -> Void = { _ in }
     var hoverIsland: (Bool) -> Void = { _ in }
     var closeIsland: () -> Void = {}
 }

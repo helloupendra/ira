@@ -129,7 +129,31 @@ struct KaamLook: View {
                 }
                 .modeBlock(stage, .kaam, 1)
             }
+            if !deck.feed.isEmpty { categories.modeBlock(stage, .kaam, 2) }
             log.modeBlock(stage, .kaam, 2)
+        }
+    }
+
+    /// The feed's categories: what is new in each, and what waits for an answer. A click opens
+    /// the category in Ira's window.
+    private var categories: some View {
+        let new = deck.feed.reduce(0) { $0 + $1.unread }
+        return KaamPane(title: "categories", right: new > 0 ? "\(new) new" : "") {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(deck.feed) { category in
+                    Button { actions.openCategory(category.name) } label: {
+                        HStack(spacing: 0) {
+                            Text(category.name.lowercased()).foregroundStyle(category.unread > 0 ? Palette.bright : Palette.ink)
+                            Spacer(minLength: 8)
+                            if category.high > 0 { Text("!\(category.high) ").foregroundStyle(Palette.red) }
+                            Text(category.unread > 0 ? "\(category.unread)" : "·").foregroundStyle(category.unread > 0 ? Palette.green : Palette.dim)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Open \(category.name) in Ira's window")
+                }
+            }
         }
     }
 
@@ -443,13 +467,17 @@ struct KaamLook: View {
     }
 
     private func urgentPane(_ event: DeviceEvent) -> some View {
-        KaamPane(title: "urgent", right: event.at.map { Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? "", warn: true) {
+        KaamPane(title: event.place.map { "\($0) · high" } ?? "urgent", right: event.at.map { Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? "", warn: true) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(AnswerText.attributed(event.title.isEmpty ? event.text : event.title, down: Palette.red, up: Palette.green))
                     .foregroundStyle(Palette.bright)
                 if !event.title.isEmpty && !event.text.isEmpty { Text(event.text).foregroundStyle(Palette.dim) }
                 HStack(spacing: 0) {
-                    KeyHintButton("m", "market mode kholo", lit: true) { actions.choose(.market) }
+                    if let category = event.category {
+                        KeyHintButton("o", "dekho", lit: true) { actions.openCategory(category) }
+                    } else {
+                        KeyHintButton("m", "market mode kholo", lit: true) { actions.choose(.market) }
+                    }
                     KeyHintButton("k", "theek hai") { actions.dismissUrgent() }
                 }
                 .padding(.top, 4)
@@ -514,9 +542,10 @@ struct KaamLook: View {
             default: break
             }
         }
-        if deck.urgent != nil {
+        if let urgent = deck.urgent {
             switch key {
             case "m": actions.choose(.market); return
+            case "o": if let category = urgent.category { actions.openCategory(category) }; return
             case "k": actions.dismissUrgent(); return
             default: break
             }

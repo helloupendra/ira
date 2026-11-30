@@ -228,6 +228,7 @@ struct MarketLook: View {
                     .modeBlock(stage, .market, 0)
                 orb.padding(.top, 16)
                 chips.padding(.top, 26).modeBlock(stage, .market, 3)
+                tape.padding(.top, 14).modeBlock(stage, .market, 3)
                 Spacer(minLength: 0)
                 ModeSwitcher(
                     current: stage.shown, choose: actions.choose, ink: Palette.cyan, faint: Palette.dim,
@@ -304,6 +305,33 @@ struct MarketLook: View {
         case .thinking: return "THINKING"
         case .speaking: return "SPEAKING"
         case .idle: return conversation.busy ? "THINKING" : status.uppercased()
+        }
+    }
+
+    /// The feed's newest Market items, as a tape under the ring (they arrive at once in Market
+    /// mode), and how many are new; a click opens Market in Ira's window.
+    @ViewBuilder private var tape: some View {
+        let items = Array(deck.events.filter { $0.event == "feed" && $0.category == "Market" }.prefix(2))
+        let new = deck.feed.first { $0.name == "Market" }?.unread ?? 0
+        if !items.isEmpty || new > 0 {
+            Button { actions.openCategory("Market") } label: {
+                VStack(spacing: 5) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, event in
+                        HStack(spacing: 8) {
+                            Text(event.at.map(FeedTime.time) ?? "").font(MarketLook.label(9.5)).foregroundStyle(Palette.dim)
+                            Text((event.section ?? "").uppercased()).font(MarketLook.label(8.5)).tracking(0.8).foregroundStyle(Palette.cyan)
+                            Text(event.text).font(.system(size: 12)).foregroundStyle(Palette.soft).lineLimit(1)
+                        }
+                    }
+                    if new > 0 {
+                        Text("MARKET · \(new) NEW").font(MarketLook.label(8.5)).tracking(1.1).foregroundStyle(Palette.dim)
+                    }
+                }
+                .frame(maxWidth: 380)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Open Market in Ira's window")
         }
     }
 
@@ -441,13 +469,19 @@ struct MarketLook: View {
 
     private func urgentCard(_ event: DeviceEvent) -> some View {
         glass(warn: true) {
-            lab("exclamationmark.triangle", "URGENT" + (event.at.map { " · " + Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? ""), colour: Palette.amber)
+            lab("exclamationmark.triangle", (event.place?.uppercased() ?? "URGENT") + (event.at.map { " · " + Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? ""), colour: Palette.amber)
             Text(AnswerText.attributed(event.title.isEmpty ? event.text : event.title, down: Palette.down, up: Palette.up))
                 .font(.system(size: 15, weight: .medium)).padding(.top, 8).fixedSize(horizontal: false, vertical: true)
             if !event.title.isEmpty && !event.text.isEmpty {
                 Text(event.text).font(.system(size: 11.5)).foregroundStyle(Palette.dim).padding(.top, 4)
             }
-            Button { actions.dismissUrgent() } label: { pill("Theek hai") }.buttonStyle(.plain).padding(.top, 10)
+            HStack(spacing: 8) {
+                if let category = event.category {
+                    Button { actions.openCategory(category) } label: { pill("Dekho", filled: true) }.buttonStyle(.plain)
+                }
+                Button { actions.dismissUrgent() } label: { pill("Theek hai") }.buttonStyle(.plain)
+            }
+            .padding(.top, 10)
         }
     }
 

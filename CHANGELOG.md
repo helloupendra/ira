@@ -16,6 +16,14 @@ switch it on.
   can be read into a GitHub category every few minutes. Only the account
   `feed.owner` names ever sees any of it: everyone else gets `404`.
 
+- **Your feed on the Mac.** Ira for Mac 0.3.0 shows the feed's categories
+  (Market, GitHub) beside Chat: section chips with what is new, a newest-first
+  timeline in IST with warn and high marks, live arrivals, read marks shared
+  with every device, **Theek hai** for a high item (also from the urgent alert
+  in every mode), and asking Ira from inside a category, with the items the
+  answer used. Telegram text is drawn from an allow-list of tags. Hidden for
+  every account but the feed's owner.
+
 - **A new icon: Ira's pearl.** On the web app, Android (with a themed icon),
   iPhone, the Mac and Windows, the icon is now the pearl Ira opens with, lit,
   on ink. `scripts/make_icons.py` draws every size from one master drawing,
