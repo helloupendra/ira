@@ -1,0 +1,41 @@
+{
+  "type": "feed",
+  "item": {
+    "id": 6,
+    "category": "Market",
+    "section": "Risk",
+    "title": "Kill switch activated",
+    "body": "All runs stopped",
+    "text": "🛑 <b>Kill switch</b> activated\nAll runs stopped",
+    "severity": "high",
+    "acked": false,
+    "at": 1796019000.0,
+    "received_at": 1796057441.612455
+  },
+  "deliver": "now",
+  "unread": {
+    "category": "Market",
+    "unread": 3,
+    "high": 1,
+    "urgent": {
+      "id": 6,
+      "at": 1796019000.0,
+      "section": "Risk",
+      "title": "Kill switch activated"
+    },
+    "sections": {
+      "Trades": {
+        "unread": 0,
+        "high": 0
+      },
+      "Risk": {
+        "unread": 2,
+        "high": 1
+      },
+      "System": {
+        "unread": 1,
+        "high": 0
+      }
+    }
+  }
+}

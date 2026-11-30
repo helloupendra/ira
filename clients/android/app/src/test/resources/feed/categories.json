@@ -1,0 +1,63 @@
+[
+  {
+    "name": "Market",
+    "count": 4,
+    "last_at": 1796018460.0,
+    "last_id": 4,
+    "unread": 4,
+    "high": 1,
+    "urgent": {
+      "id": 4,
+      "at": 1796018460.0,
+      "section": "Risk",
+      "title": "Strategy stopped · Desk B · BANKNIFTY"
+    },
+    "conversation_id": "feed-market",
+    "sections": [
+      {
+        "name": "Trades",
+        "count": 2,
+        "last_at": 1796017680.0,
+        "last_id": 3,
+        "unread": 2,
+        "high": 0
+      },
+      {
+        "name": "Risk",
+        "count": 1,
+        "last_at": 1796018460.0,
+        "last_id": 4,
+        "unread": 1,
+        "high": 1
+      },
+      {
+        "name": "System",
+        "count": 1,
+        "last_at": 1796015460.0,
+        "last_id": 2,
+        "unread": 1,
+        "high": 0
+      }
+    ]
+  },
+  {
+    "name": "GitHub",
+    "count": 1,
+    "last_at": 1796017800.0,
+    "last_id": 5,
+    "unread": 1,
+    "high": 0,
+    "urgent": null,
+    "conversation_id": "feed-github",
+    "sections": [
+      {
+        "name": "CI",
+        "count": 1,
+        "last_at": 1796017800.0,
+        "last_id": 5,
+        "unread": 1,
+        "high": 0
+      }
+    ]
+  }
+]

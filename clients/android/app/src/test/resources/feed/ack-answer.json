@@ -1,0 +1,20 @@
+{
+  "category": "Market",
+  "unread": 2,
+  "high": 0,
+  "urgent": null,
+  "sections": {
+    "Trades": {
+      "unread": 0,
+      "high": 0
+    },
+    "Risk": {
+      "unread": 1,
+      "high": 0
+    },
+    "System": {
+      "unread": 1,
+      "high": 0
+    }
+  }
+}

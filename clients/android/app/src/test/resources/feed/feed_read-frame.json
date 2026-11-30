@@ -1,0 +1,26 @@
+{
+  "type": "feed_read",
+  "category": "Market",
+  "unread": 2,
+  "high": 1,
+  "urgent": {
+    "id": 4,
+    "at": 1796018460.0,
+    "section": "Risk",
+    "title": "Strategy stopped · Desk B · BANKNIFTY"
+  },
+  "sections": {
+    "Trades": {
+      "unread": 0,
+      "high": 0
+    },
+    "Risk": {
+      "unread": 1,
+      "high": 1
+    },
+    "System": {
+      "unread": 1,
+      "high": 0
+    }
+  }
+}

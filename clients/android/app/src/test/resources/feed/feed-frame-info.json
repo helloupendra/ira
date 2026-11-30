@@ -1,0 +1,45 @@
+{
+  "type": "feed",
+  "item": {
+    "id": 7,
+    "category": "Market",
+    "section": "Patterns",
+    "title": "NIFTY 15m doji at 11:45 IST · neutral",
+    "body": "",
+    "text": "NIFTY 15m doji at 11:45 IST · neutral",
+    "severity": "info",
+    "acked": false,
+    "at": 1796019300.0,
+    "received_at": 1796057441.6442251
+  },
+  "deliver": "quiet",
+  "unread": {
+    "category": "Market",
+    "unread": 4,
+    "high": 1,
+    "urgent": {
+      "id": 6,
+      "at": 1796019000.0,
+      "section": "Risk",
+      "title": "Kill switch activated"
+    },
+    "sections": {
+      "Trades": {
+        "unread": 0,
+        "high": 0
+      },
+      "Risk": {
+        "unread": 2,
+        "high": 1
+      },
+      "System": {
+        "unread": 1,
+        "high": 0
+      },
+      "Patterns": {
+        "unread": 1,
+        "high": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "has_more": "true",
+  "items": [
+    {
+      "id": 4,
+      "category": "Market",
+      "section": "Risk",
+      "title": "Strategy stopped · Desk B · BANKNIFTY",
+      "body": "Reason: Stop loss hit",
+      "text": "🛑 <b>Strategy stopped</b> · Desk B · BANKNIFTY\nReason: Stop loss hit",
+      "severity": "high",
+      "acked": false,
+      "at": 1796018460.0,
+      "received_at": 1796057441.3933702
+    },
+    {
+      "id": 3,
+      "category": "Market",
+      "section": "Trades",
+      "title": "Desk A · NIFTY · 1 leg closed",
+      "body": "142.50 → 171.20 · run (https://example.com/run/7)",
+      "text": "✅ <b>Desk A</b> · NIFTY · 1 leg closed\n142.50 → 171.20 · <a href=\"https://example.com/run/7\">run</a>",
+      "severity": "info",
+      "acked": false,
+      "at": 1796017680.0,
+      "received_at": 1796057441.388451
+    }
+  ]
+}

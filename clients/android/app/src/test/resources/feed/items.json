@@ -1,0 +1,50 @@
+[
+  {
+    "id": 4,
+    "category": "Market",
+    "section": "Risk",
+    "title": "Strategy stopped · Desk B · BANKNIFTY",
+    "body": "Reason: Stop loss hit",
+    "text": "🛑 <b>Strategy stopped</b> · Desk B · BANKNIFTY\nReason: Stop loss hit",
+    "severity": "high",
+    "acked": false,
+    "at": 1796018460.0,
+    "received_at": 1796057441.3933702
+  },
+  {
+    "id": 3,
+    "category": "Market",
+    "section": "Trades",
+    "title": "Desk A · NIFTY · 1 leg closed",
+    "body": "142.50 → 171.20 · run (https://example.com/run/7)",
+    "text": "✅ <b>Desk A</b> · NIFTY · 1 leg closed\n142.50 → 171.20 · <a href=\"https://example.com/run/7\">run</a>",
+    "severity": "info",
+    "acked": false,
+    "at": 1796017680.0,
+    "received_at": 1796057441.388451
+  },
+  {
+    "id": 2,
+    "category": "Market",
+    "section": "System",
+    "title": "Broker signed in by itself",
+    "body": "Token valid until 23:59 IST.",
+    "text": "Broker signed in by itself\nToken valid until 23:59 IST.",
+    "severity": "info",
+    "acked": false,
+    "at": 1796015460.0,
+    "received_at": 1796057441.3814368
+  },
+  {
+    "id": 1,
+    "category": "Market",
+    "section": "Trades",
+    "title": "Desk A · NIFTY · 1 leg opened",
+    "body": "BUY NIFTY 25700 PE · 1 lot @ 142.50",
+    "text": "📈 <b>Desk A</b> · NIFTY · 1 leg opened\n<b>BUY</b> NIFTY 25700 PE · 1 lot @ <code>142.50</code>",
+    "severity": "info",
+    "acked": false,
+    "at": 1796012220.0,
+    "received_at": 1796057441.36734
+  }
+]

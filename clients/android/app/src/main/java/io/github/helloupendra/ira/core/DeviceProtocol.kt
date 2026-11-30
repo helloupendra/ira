@@ -103,6 +103,7 @@ object DeviceProtocol {
                     DeviceFrame.Unknown("a drop frame without its item")
                 }
             }
+            "feed", "feed_read", "feed_ack" -> FeedFrames.parse(type, m)
             "ping" -> DeviceFrame.Ping
             "pong" -> DeviceFrame.Pong
             "error" -> DeviceFrame.Error(m.string("error") ?: m.string("message") ?: "error")
@@ -146,8 +147,26 @@ sealed interface DeviceFrame {
     /**
      * An event for this phone's person: shown as a notification. [urgent] (`"urgency":"urgent"`):
      * it also breaks through on the talk screen, in every mode. [at]: when, Unix seconds.
+     * [feed]: the high feed item it is about, made here from the `feed` frame, so "Theek hai"
+     * answers that item.
      */
-    data class Event(val event: String, val title: String, val text: String, val urgent: Boolean = false, val at: Double? = null) : DeviceFrame
+    data class Event(
+        val event: String,
+        val title: String,
+        val text: String,
+        val urgent: Boolean = false,
+        val at: Double? = null,
+        val feed: Feed.Item? = null,
+    ) : DeviceFrame
+
+    /** A new item in the person's feed; [deliver]: how loudly; [unread]: its category's counts now. */
+    data class FeedItem(val item: Feed.Item, val deliver: Feed.Deliver, val unread: Feed.Counts?) : DeviceFrame
+
+    /** A category was read, here or on another client: its counts now. */
+    data class FeedRead(val counts: Feed.Counts) : DeviceFrame
+
+    /** A high item was answered ("Theek hai"), here or on another client. */
+    data class FeedAck(val id: Long, val counts: Feed.Counts?) : DeviceFrame
 
     /** The person's mode changed elsewhere (by voice, on another device, or by context): play the switch. */
     data class Mode(val view: Modes.View) : DeviceFrame
