@@ -225,6 +225,41 @@ Drop is your own inbox, shared by your devices (see
 - While Ira is open, something new from another device shows as a
   notification with **Copy**.
 
+## Your feed: Market and GitHub
+
+When your Ira keeps [a feed](../personal-assistant.md#your-feed-messages-from-your-own-systems)
+for you (it belongs to one account only), the talk screen shows **Chat ·
+Market · GitHub** across the top, in place of the title, with what is unread
+beside each; New, Drop, Skills and Settings move under **⋯**. For everyone
+else the feed's routes answer `404` and the app looks as before.
+
+- **A category is a chat.** One timeline: the newest item at the foot, the
+  older ones above, loaded as you scroll up. Sections are chips (Trades,
+  Risk, System...) with their counts. Times are in IST, with the date. A tap
+  opens an item's whole message, drawn only from Telegram's own tags (bold,
+  italic, underline, strike, code, quotes, and links to `http`, `https` and
+  `mailto`); any other tag is dropped and its words kept.
+- **Five states.** Read (quiet), unread (a dot, under a "2 NEW" line), just
+  arrived ("now"), warning (amber) and high (red). A high item waits above
+  its timeline and on the talk screen until you answer it: **Theek hai**,
+  **Dekho** or **Market mode kholo**. Reading it is not enough.
+- **Read once, read everywhere.** Opening a category, or one of its
+  sections, marks it read on your Ira: its count clears on your other
+  devices too, and a read there clears it here.
+- **Ask about it.** The field at the foot asks Ira about the category on
+  screen ("aaj kitne trades hue?"); her answer stays in that category's own
+  conversation, with chips for the items she used (a tap shows the item).
+  The microphone goes back to Chat.
+- **Notifications** come as your Ira decides from your mode: at once
+  (`now`), a silent count at most every 15 minutes (`batch`), or none
+  (`quiet`). A high item always comes at once, with **Dekho** and **Theek
+  hai**. On a locked screen a notice says only the category, the section and
+  "high". As with Drop, they come while the app's connection is up: while
+  Ira is open, during a call, and for half a minute after.
+- A category and a mode are separate: opening Market never switches on
+  Market mode, and switching modes keeps the category on screen, in the new
+  mode's look.
+
 ## What Ira can do on your phone
 
 | Tool | Skill | Tier | What it does |

@@ -23,6 +23,12 @@ switch it on.
   in every mode), and asking Ira from inside a category, with the items the
   answer used. Telegram text is drawn from an allow-list of tags. Hidden for
   every account but the feed's owner.
+- **Your feed on Android (0.5.0, version code 6).** For the feed's owner,
+  Chat · Market · GitHub across the top of the talk screen: section chips
+  with counts, each category as one timeline in the mode's own look, read
+  marks kept on the server, **Theek hai** on high items, notifications as
+  the server's `deliver` says (only the category and section on a locked
+  screen), and asking Ira from inside a category, with the items she used.
 
 - **A new icon: Ira's pearl.** On the web app, Android (with a themed icon),
   iPhone, the Mac and Windows, the icon is now the pearl Ira opens with, lit,
