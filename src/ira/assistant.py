@@ -447,6 +447,8 @@ class Assistant:
         self.on_mode: Callable[[int, ModeState, int | None], Awaitable[None]] | None = None
         # The businesses the person works with, as they described them.
         self.businesses: Callable[[int | None], list[str]] | None = None
+        # The titles of the notes the person asked Ira to keep, with when each changed.
+        self.notes: Callable[[int | None], list[str]] | None = None
         # What the person's devices can do but they have not switched on, one line a device.
         self.switched_off: Callable[[int | None], list[str]] | None = None
         # What this server cannot do for the person now, one line each (web search, keyless).
@@ -585,6 +587,17 @@ class Assistant:
                 "- The businesses this person works with, as they described them. Follow what "
                 "they say you may do for each; the tiers still ask before anything changes:\n"
                 + "".join(f"  - {line}\n" for line in businesses)
+            )
+        kept = self.notes(user_id) if self.notes is not None else []
+        if kept:
+            prompt += (
+                "- Notes the person asked you to keep word for word; only their titles are "
+                "here:\n"
+                + "".join(f"  - {line}\n" for line in kept)
+                + '  When they ask about a note, or about anything one covers ("kya kaam baaki '
+                'hai", "pending work", "plan kya hai"), read it with note_read first and answer '
+                "from what it says, never from memory. To change one, read it, then note_save "
+                "the whole new text.\n"
             )
         if self.instructions:
             prompt += "\n" + self.instructions + "\n"

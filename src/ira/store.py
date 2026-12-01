@@ -351,6 +351,17 @@ CREATE TABLE IF NOT EXISTS businesses (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS businesses_name ON businesses (user_id, name COLLATE NOCASE);
 
+-- Notes a person asked Ira to keep word for word; the prompt lists only their titles.
+CREATE TABLE IF NOT EXISTS notes (
+    id         TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    title      TEXT NOT NULL,
+    body       TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS notes_title ON notes (user_id, title COLLATE NOCASE);
+
 -- Answers people reported (Play asks every AI app for this): which answer, why, when.
 CREATE TABLE IF NOT EXISTS reports (
     id         TEXT PRIMARY KEY,

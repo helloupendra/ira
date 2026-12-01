@@ -88,6 +88,18 @@ told Ira about show under **What Ira knows**, where **Forget it** works too.
 This needs no switch: telling Ira to remember is the yes. At most 20
 people, 1,200 characters in all, go into what Ira reads before answering.
 
+## Notes: longer things to keep
+
+For more than a sentence, such as a work list or a plan, ask Ira to keep
+it as a note: "yeh list yaad rakho, title 'Garden plan'". She keeps it word
+for word, line breaks and all, and says what she saved. Later, "kya kaam
+baaki hai?" or "read my garden plan" reads the note and answers from it.
+Saving a note under a title you already used replaces it.
+
+What Ira reads before answering is only each note's title and the day it
+changed; the note itself is read when you ask. A note holds up to 8,000
+characters, and you can keep 30.
+
 ## Reminders and nudges
 
 Ask in your own words:
@@ -143,6 +155,7 @@ To stop it, delete the automations, or tap **Revoke** under **Your iPhone**.
 | --- | --- |
 | What Ira noticed: the kind (left, reached, locked...), the time, the place name you gave, the device | as long as you chose: 30 to 365 days |
 | Remembered sentences, with their numbers | until you forget them or delete your data |
+| Notes, word for word | until you save over them or delete your data |
 | Reminders | until they go off or you cancel them |
 | Your thumbs: up or down, the answer's language and length, and your note | as long as you chose, like everything noticed |
 

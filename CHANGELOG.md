@@ -30,6 +30,14 @@ switch it on.
   the server's `deliver` says (only the category and section on a locked
   screen), and asking Ira from inside a category, with the items she used.
 
+- **Notes.** Ask Ira to keep something longer word for word (a work list,
+  a plan) and she saves it as a note with `note_save`: up to 8,000
+  characters, 30 notes a person. Her prompt carries only each note's title
+  and the day it changed; asked about one ("kya kaam baaki hai?"), she reads
+  it with `note_read` and answers from it. Like the rest of her memory, a
+  note is saved only on the person's own words, never after a turn read
+  what others wrote. Exported with your data and deleted with it.
+
 - **Drop links: anyone can send you files.** The owner makes a link in
   Drop, or by asking Ira ("ek drop link banao Ramesh ke liye"). It lasts 1
   hour, 24 hours or 7 days, takes one send by default, and can be copied,

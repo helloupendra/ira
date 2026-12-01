@@ -21,11 +21,11 @@ Ira, by Upendra Singh Chauhan. To delete what Ira keeps about you:
 **Deleted at once:** your conversations and their messages, your devices,
 their pairing codes and their events, **What Ira did**, your settings, what
 Ira noticed and learned about you, your reminders, the people you told Ira
-about, your reported answers, your business profiles, your connections
-to other services with their tokens, the actions Ira proposed on your
-devices or through your connections, with their entries in the audit log,
-and your approvals: open approval windows, fingerprint approval keys and
-trusted apps. (The audit log never held what those actions said: only the
+about, your reported answers, your business profiles, your notes, your
+connections to other services with their tokens, the actions Ira proposed
+on your devices or through your connections, with their entries in the
+audit log, and your approvals: open approval windows, fingerprint approval
+keys and trusted apps. (The audit log never held what those actions said: only the
 tool and its outcome.)
 
 **Kept:** your account (email and password) until the server's owner
@@ -53,6 +53,7 @@ as that owner keeps backups. Ira sends nothing to its developer.
 | Routines you said yes to, and your reminders | the server's database | until you forget them, they go off, or you delete your data |
 | Drop: the text, links and files you send to your own devices | the server's data folder; files encrypted at rest with the server's key | 30 days, or until you delete them or your data |
 | Your business profiles: what each is, its people, terms, what Ira may do | the server's database | until you remove them or delete your data |
+| Notes you asked Ira to keep, word for word | the server's database | until you save over them or delete your data |
 | Answers you reported: why, your note, and which answer | the server's database, seen by its owners and admins | until you delete your data |
 | Your feed, for the one account `feed.owner` names: what your own systems sent (a desk's alerts, your GitHub activity), as sent | the server's database, seen by you alone | 30 days (`feed.retention_days`), or until you delete your data |
 

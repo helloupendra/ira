@@ -34,6 +34,7 @@ from ira.models.http import Auth, BearerAuth, HeaderKeyAuth, HttpClient, NoAuth
 from ira.models.openai_compat import OpenAICompatProvider
 from ira.modes import ModeState
 from ira.modes import frame as mode_frame
+from ira.notes import Notes
 from ira.overrides import DEFAULT_VOICES
 from ira.search import Search
 from ira.store import Store
@@ -101,6 +102,8 @@ class Runtime:
     learner: Learner | None = None
     # The businesses each person works with, as they described them.
     businesses: Businesses = field(init=False)
+    # Notes each person asked Ira to keep word for word.
+    notes: Notes = field(init=False)
     # The live calls open now, by their conversation: a confirmed action carries on in its call.
     live_calls: dict[str, Any] = field(default_factory=dict)
     # Approval windows: one PIN on a screen-control action covers the next steps on a device.
@@ -146,6 +149,9 @@ class Runtime:
         self.businesses = Businesses(self.store)
         if self.assistant.businesses is None:
             self.assistant.businesses = self.businesses.lines
+        self.notes = Notes(self.store, self.assistant.user_settings)
+        if self.assistant.notes is None:
+            self.assistant.notes = self.notes.lines
         if self.assistant.switched_off is None:
             self.assistant.switched_off = self.switched_off
         if self.assistant.server_notes is None:
@@ -369,6 +375,7 @@ class Runtime:
             tools += reminder_tools(self.learning, user_id, self.learner.zone(user_id))
             tools += people_tools(self.learning.data, user_id)
             tools += self.businesses.tools(user_id)
+            tools += self.notes.tools(user_id)
             tools += self.drop_tools(user_id)
             tools += self.drop_link_tools(user_id)
         if self.connectors is not None:
