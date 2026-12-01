@@ -594,10 +594,12 @@ class Assistant:
                 "- Notes the person asked you to keep word for word; only their titles are "
                 "here:\n"
                 + "".join(f"  - {line}\n" for line in kept)
-                + '  When they ask about a note, or about anything one covers ("kya kaam baaki '
-                'hai", "pending work", "plan kya hai"), read it with note_read first and answer '
-                "from what it says, never from memory. To change one, read it, then note_save "
-                "the whole new text.\n"
+                + "  A question a note may answer (their work or plans, their day or schedule, "
+                'their places, or themselves: "kya kaam baaki hai", "market kab khulega", '
+                '"mera office kahan hai", "mere baare mein kya jaante ho") gets that note read '
+                "with note_read first, in this turn, even if you read it earlier. Answer from "
+                "what it says, and add what you know where it says nothing; where they differ, "
+                "the note wins. To change one, read it, then note_save the whole new text.\n"
             )
         if self.instructions:
             prompt += "\n" + self.instructions + "\n"

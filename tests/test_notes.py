@@ -84,7 +84,10 @@ async def test_ira_lists_the_titles_and_reads_and_saves_notes():
     assert "note_read" not in runtime.assistant.system_prompt(owner.id)
     runtime.notes.save(owner.id, "Garden plan", PLAN)
     prompt = runtime.assistant.system_prompt(owner.id)
-    assert '  - "Garden plan" (updated ' in prompt and "read it with note_read" in prompt
+    assert '  - "Garden plan" (updated ' in prompt
+    for asked in ("kya kaam baaki hai", "market kab khulega", "mere baare mein"):
+        assert asked in prompt
+    assert "with note_read first, in this turn" in prompt and "the note wins" in prompt
     assert "Buy seeds" not in prompt  # only titles; the body is read when asked
     assert "Garden plan" not in runtime.assistant.system_prompt(None)
 
