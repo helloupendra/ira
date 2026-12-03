@@ -337,7 +337,9 @@ class Accounts:
     def set_password(self, user_id: int, password: str, *, keep_session: str | None = None) -> int:
         """A new password; every session but ``keep_session`` ends. Returns how many ended.
 
-        API tokens stay: they are separate keys, revoked on their own.
+        API tokens stay: they are separate keys, revoked on their own. The person's paired
+        Telegram chats are unpaired too: pairing one needs only a session, so one paired by
+        whoever held the old password must not outlive it.
         """
         _check_password(password)
         password_hash = _hasher.hash(password)  # slow on purpose: outside the write lock
@@ -353,7 +355,18 @@ class Accounts:
                 "WHERE user_id = ? AND id != ? AND revoked_at IS NULL",
                 (now, user_id, keep_session or ""),
             ).rowcount
+            self._unpair_telegram(user_id)
         return ended
+
+    def _unpair_telegram(self, user_id: int) -> int:
+        """Unpair a person's Telegram chats and drop their unused pairing codes. Returns how many
+        chats were unpaired."""
+        self.store.execute(
+            "DELETE FROM pairing_codes WHERE user_id = ? AND used_at IS NULL", (user_id,)
+        )
+        return self.store.execute(
+            "DELETE FROM telegram_chats WHERE user_id = ?", (user_id,)
+        ).rowcount
 
     def set_email(self, user_id: int, email: str) -> tuple[User, str]:
         """Change an account's email. Returns (updated user, the email before)."""
@@ -669,13 +682,16 @@ class Accounts:
         return cursor.rowcount == 1
 
     def end_other_sessions(self, user_id: int, keep: str | None) -> int:
-        """End every active session of a user except ``keep``. Returns how many ended."""
+        """End every active session of a user except ``keep``, and unpair their Telegram chats.
+        Returns how many sessions ended."""
         now = self.clock()
-        cursor = self.store.execute(
-            "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? "
-            "AND revoked_at IS NULL AND expires_at > ?",
-            (now, user_id, keep or "", now),
-        )
+        with self.store.transaction():
+            cursor = self.store.execute(
+                "UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? "
+                "AND revoked_at IS NULL AND expires_at > ?",
+                (now, user_id, keep or "", now),
+            )
+            self._unpair_telegram(user_id)
         return cursor.rowcount
 
     # API tokens.

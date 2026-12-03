@@ -140,6 +140,8 @@ on its own it can never change anything.
   SameSite=Strict cookie, marked Secure over HTTPS. Each user can list and
   end their own sessions, or all but the current one; the owner can end
   anyone's. Lists show a separate session id, never the token or its hash.
+  A new password, or ending all other sessions, also unpairs the person's
+  Telegram chats and drops their unused pairing codes: pair again after.
 - IRA stores no client IP addresses: not with sessions, not in the audit
   or change logs, nowhere in its database. A session keeps the browser's
   `User-Agent` (cut to 200 characters) so people can tell their devices
