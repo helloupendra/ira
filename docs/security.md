@@ -201,6 +201,8 @@ on its own it can never change anything.
 - Answers are inserted as text, never as HTML.
 - The service worker never caches `/v1`.
 - API responses are `Cache-Control: no-store`.
+- Every request body stops at 2 MB as it arrives, before any route reads it, signed in or not.
+  Drop's file upload, a drop link's file and speech to text keep their own larger limits.
 
 ## What she reads cannot steer her
 
@@ -218,6 +220,16 @@ only if the check passes. These never follow a read, whatever was said: a tool t
 or runs what a card cannot show in full (`NEVER` below, shortcuts, coding tasks), anything that
 takes a PIN, Drop, memory, and any action of a connection. The person says so in a new message.
 An open approval window (below) still runs its covered steps from the device it is on.
+
+**What an earlier message read.** Its words stay before the model in the next message, so a new
+message does not wash them out: there, anything that runs at once (a tap, a page opened, a note, a
+memory, a reminder, Drop, a business's Tier 1 tool) goes on only if the check finds that this new
+message asks for it. A business's Tier 1 tool needs the check in the turn that read, too.
+
+**A forwarded message.** A message someone else wrote that the person forwards to Ira on Telegram
+reaches the model wrapped as data, never as their request: nothing in it is checked as their
+words, so no act follows it, and it is never taken for a PIN, a command, a pairing code or a yes.
+The messages after it count it as read.
 
 **A tool refused for what it is** is not offered again that turn, so she says what stopped her
 instead of trying around it.

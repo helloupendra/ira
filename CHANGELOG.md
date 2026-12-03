@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Security
+
+- Every request body stops at 2 MB before a route reads it; Drop's file upload, a drop
+  link's file and speech to text keep their own limits.
+- What an earlier message read stays before the model in the next one: there, what runs at
+  once needs the new message to ask for it. A business's Tier 1 tool needs the asked-for
+  check after a read in the same turn, too.
+- A message forwarded on Telegram is someone else's words: read as data, never as a request,
+  a PIN, a command, a pairing code or a yes.
+
 ### Your own Ira: devices, the Mac and search
 
 Anyone can now run Ira as their own assistant, on their own server or as one
