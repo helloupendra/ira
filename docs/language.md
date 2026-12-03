@@ -26,7 +26,9 @@ jaaye, batana".
 - **Replies in kind.** Ira answers in the language and script of the latest
   message (English gets English, Devanagari gets Devanagari, Hindi in Latin
   letters gets Hinglish in Latin letters), or always in the language the
-  person chose (`reply_language`: `auto`, `en`, `hi`, `hinglish`).
+  person chose (`reply_language`: `auto`, `en`, `hi`, `hinglish`). `en_hinglish`
+  answers in English, and in Hinglish in Latin letters when the person writes
+  or speaks Hindi or Hinglish, in either script; it never writes Devanagari.
 - **A bilingual Indian voice.** With Amazon Polly and an Indian English or
   Hindi voice (Kajal speaks both), a reply in Devanagari is spoken as `hi-IN`
   and everything else as `en-IN`, which reads Hinglish in Latin letters

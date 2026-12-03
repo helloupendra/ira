@@ -506,6 +506,14 @@ async def test_the_prompt_carries_the_persons_languages(tiered):
     assert "Always reply in Hinglish, in Latin letters." in prompt
 
 
+def test_english_or_hinglish_is_a_reply_setting():
+    from ira.usersettings import check_reply_language
+
+    assert check_reply_language(" EN_Hinglish ") == "en_hinglish"
+    rule = language_rule(Prefs(languages=["en", "hinglish", "hi"], reply_language="en_hinglish"))
+    assert "Reply in English." in rule and "Never write Devanagari" in rule
+
+
 def test_language_rule_and_the_polly_language_code():
     assert "English" in language_rule(Prefs(languages=["en"]))
     assert language_for("आज की खबर", "en-IN") == "hi-IN"

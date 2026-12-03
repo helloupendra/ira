@@ -11,13 +11,16 @@ import pytest
 
 from ira.asked import READ_RULE, RULE, AskedFor, _names
 from ira.assistant import (
+    AGAIN_LATIN_RULE,
     AGAIN_RULE,
     LATIN_RULE,
     MAIL_RULE,
     NEVER_READ_RULE,
+    NO_DEVANAGARI_RULE,
     NO_SCREEN_RULE,
     OPEN_AN_APP_RULE,
     WHAT_AN_APP_SHOWS_RULE,
+    line_language,
     taints,
 )
 from ira.devices.hub import Connection, ToolError
@@ -582,6 +585,31 @@ async def test_someone_who_chose_hindi_is_not_held_to_their_letters():
     world.runtime.assistant.user_settings.set(world.owner.id, "reply_language", "hi")
     events = await world.turn("aaj mere calendar mein kya hai")
     assert events[-1]["text"] == "आज कोई इवेंट नहीं है।" and len(world.provider.calls) == 1
+
+
+async def test_english_or_hinglish_answers_hindi_in_hinglish():
+    # 4 Dec 2026, the owner: English by default, and Hinglish when he speaks Hindi; no Devanagari.
+    world = World(["आज कोई इवेंट नहीं है।", "Aaj koi event nahi hai."])
+    world.runtime.assistant.user_settings.set(world.owner.id, "reply_language", "en_hinglish")
+    events = await world.turn("आज कैलेंडर में क्या है")
+    assert events[-1]["text"] == "Aaj koi event nahi hai."
+    assert NO_DEVANAGARI_RULE in (world.provider.calls[0]["messages"][0].content or "")
+    assert AGAIN_LATIN_RULE in (world.provider.calls[1]["messages"][0].content or "")
+
+
+async def test_english_or_hinglish_leaves_an_english_answer_alone():
+    world = World(["You have no events today."])
+    world.runtime.assistant.user_settings.set(world.owner.id, "reply_language", "en_hinglish")
+    events = await world.turn("What is on my calendar today?")
+    assert events[-1]["text"] == "You have no events today." and len(world.provider.calls) == 1
+    assert NO_DEVANAGARI_RULE in (world.provider.calls[0]["messages"][0].content or "")
+
+
+def test_a_fixed_line_follows_the_reply_setting():
+    assert line_language("आज कैलेंडर में क्या है") == "hi"
+    assert line_language("आज कैलेंडर में क्या है", "en_hinglish") == "hinglish"
+    assert line_language("aaj kya hai", "en_hinglish") == "hinglish"
+    assert line_language("What is on today?", "en_hinglish") == "en"
 
 
 async def test_someone_who_writes_dutch_is_answered_in_it():

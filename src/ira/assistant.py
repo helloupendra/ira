@@ -69,7 +69,7 @@ from ira.store import Store
 from ira.tools.actions import ActionGuard, PendingAction
 from ira.tools.personal import UNTRUSTED_RULE, PersonalTool, is_no, is_yes, wrap_untrusted
 from ira.tools.registry import Tool, ToolError, ToolRegistry, validation_message
-from ira.usersettings import UserSettings, language_rule, now_for
+from ira.usersettings import ENGLISH_OR_HINGLISH, UserSettings, language_rule, now_for
 
 log = logging.getLogger("ira.assistant")
 
@@ -138,6 +138,17 @@ SAY_AGAIN = {
     "hinglish": "Maaf kijiye, samajh nahi aaya. Phir se boliye?",
     "en": "Sorry, I didn't get that. Could you say it again?",
 }
+
+
+def line_language(asked: str, reply_language: str = "auto") -> str:
+    """The language of a fixed line: the one they wrote in, except that Hindi becomes Hinglish
+    for someone who asked never to get Devanagari (ENGLISH_OR_HINGLISH)."""
+    language = detect(asked)
+    if reply_language == ENGLISH_OR_HINGLISH and language == "hi":
+        return "hinglish"
+    return language
+
+
 # This many letters are an answer, whatever one sentence of them says: only that sentence goes.
 LONG_ANSWER = 400
 # Written in the wrong letters and longer than this, an answer stands: asking for it again would
@@ -179,6 +190,15 @@ MESSAGES_RULE = (
 LATIN_RULE = (
     "Their latest message is in Latin letters: write your whole answer in Latin letters, Hindi "
     "words too, with no Devanagari, whatever earlier messages or a tool's result are written in."
+)
+NO_DEVANAGARI_RULE = (
+    "Write your whole answer in Latin letters: English, or Hinglish if they wrote Hindi or "
+    "Hinglish, with no Devanagari, whatever their message, earlier messages or a tool's result "
+    "are written in."
+)
+AGAIN_LATIN_RULE = (
+    "Your last answer was in a language or script they do not want. Answer again in English, or "
+    "in Hinglish in Latin letters if they wrote Hindi or Hinglish. No Devanagari."
 )
 MAIL_RULE = (
     "Contacts hold addresses, not mail. They asked about a mail: call mail_search before you say "
@@ -1011,14 +1031,16 @@ class Assistant:
         if names_a_never_read_app(asked):
             system += f"- {NEVER_READ_RULE}\n"
         can_read_mail = "mail_search" in personal
-        # Read, not heard: Devanagari is what a voice reads best, so a call keeps its rule.
-        latin_only = (
-            not spoken
-            and written_in_latin(asked)
-            and self.user_settings.get(user_id).reply_language == "auto"
+        reply_language = self.user_settings.get(user_id).reply_language
+        # Read, not heard: Devanagari is what a voice reads best, so a call keeps its rule, unless
+        # the person asked for English or Hinglish only (ENGLISH_OR_HINGLISH), spoken or written.
+        latin_only = reply_language == ENGLISH_OR_HINGLISH or (
+            not spoken and written_in_latin(asked) and reply_language == "auto"
         )
         if latin_only:
-            system += f"- {LATIN_RULE}\n"
+            system += (
+                f"- {NO_DEVANAGARI_RULE if reply_language == ENGLISH_OR_HINGLISH else LATIN_RULE}\n"
+            )
         windows_open = self.approvals is not None and bool(
             user_id is not None and self.approvals.for_user(user_id)
         )
@@ -1131,7 +1153,11 @@ class Assistant:
                 log.warning("gateway failed: %s", exc)
                 if any(e.kind == "empty" for _, e in exc.errors):
                     # A model was reached but said nothing: ask again, never answer blank.
-                    final_text, model, said_in = SAY_AGAIN[detect(asked)], None, "fixed line"
+                    final_text, model, said_in = (
+                        SAY_AGAIN[line_language(asked, reply_language)],
+                        None,
+                        "fixed line",
+                    )
                     yield {"type": "delta", "text": final_text}
                     history.append(Message(role="assistant", content=final_text))
                     break
@@ -1166,7 +1192,7 @@ class Assistant:
                         continue
                     response.text = prose
                     if _letters(prose) < 2:
-                        response.text = SAY_AGAIN[detect(asked)]
+                        response.text = SAY_AGAIN[line_language(asked, reply_language)]
                         yield {"type": "delta", "text": response.text}
 
             if not keep_foreign and FOREIGN_SCRIPT.search(response.text or ""):
@@ -1175,7 +1201,9 @@ class Assistant:
                 foreign = sum(len(m) for m in FOREIGN_SCRIPT.findall(response.text))
                 if not response.tool_calls and _letters(cleaned) < max(2, foreign):
                     # Mostly in the wrong script: what is left is no answer.
-                    cleaned = await self._again_in_language(messages, tools, tier, asked)
+                    cleaned = await self._again_in_language(
+                        messages, tools, tier, asked, reply_language
+                    )
                     yield {"type": "delta", "text": cleaned}
                 response.text = cleaned.strip()
 
@@ -1194,7 +1222,12 @@ class Assistant:
                 response.text = ""
                 if not response.tool_calls:
                     response.text = await self._again_in_language(
-                        messages, tools, tier, asked, keep=written if wrong_letters else None
+                        messages,
+                        tools,
+                        tier,
+                        asked,
+                        reply_language,
+                        keep=written if wrong_letters else None,
                     )
                     yield {"type": "delta", "text": response.text}
 
@@ -1214,7 +1247,9 @@ class Assistant:
                         system += f"- {OFFLINE_RULE}\n"
                         continue
                     names = ", ".join(self.device_label(device) for device in sorted(named))
-                    response.text = held = OFFLINE_NOW[detect(asked)].format(names=names)
+                    response.text = held = OFFLINE_NOW[line_language(asked, reply_language)].format(
+                        names=names
+                    )
                 if not response.tool_calls and not waiting:
                     words = response.text or ""
                     if _letters(goal_words) >= LONG_ANSWER and _letters(words) * 2 < _letters(
@@ -1287,7 +1322,11 @@ class Assistant:
                         must_act = False
                     if empty:  # it had its chance: what it found stands, its promises do not
                         log.warning("%s still said it did something, with no tool", model)
-                        kept = kept if _letters(kept) >= 2 else NOT_DONE[detect(asked)]
+                        kept = (
+                            kept
+                            if _letters(kept) >= 2
+                            else NOT_DONE[line_language(asked, reply_language)]
+                        )
                         response.text = held = kept
                 if held:
                     yield {"type": "delta", "text": held}
@@ -1295,7 +1334,7 @@ class Assistant:
             if not response.tool_calls:
                 if not (response.text or "").strip():  # nothing left once cleaned
                     log.warning("%s left nothing to say; asking the person again", model)
-                    response.text = SAY_AGAIN[detect(asked)]
+                    response.text = SAY_AGAIN[line_language(asked, reply_language)]
                     yield {"type": "delta", "text": response.text}
                 final_text = response.text
                 said_in = "forced" if forcing else "first" if round_number == 0 else "later"
@@ -1438,12 +1477,14 @@ class Assistant:
         tools: list[dict[str, Any]],
         tier: str | None,
         asked: str,
+        reply_language: str = "auto",
         keep: str | None = None,
     ) -> str:
         """The answer came in Chinese (or another language the person does not use): ask once
         more, plainly. Failing that, what they can still read stands (`keep`); with nothing to
         keep, say so in their language rather than stay silent."""
-        system = (messages[0].content or "") + f"- {AGAIN_RULE}\n"
+        rule = AGAIN_LATIN_RULE if reply_language == ENGLISH_OR_HINGLISH else AGAIN_RULE
+        system = (messages[0].content or "") + f"- {rule}\n"
         try:
             response = await self.gateway.chat(
                 [Message(role="system", content=system), *messages[1:]], tools or None, tier=tier
@@ -1454,7 +1495,7 @@ class Assistant:
         except GatewayError as exc:
             log.warning("asking again failed: %s", exc)
         log.warning("asking again gave no answer; %s", "the first stands" if keep else "fixed line")
-        return keep or SAY_AGAIN[detect(asked)]
+        return keep or SAY_AGAIN[line_language(asked, reply_language)]
 
     async def _wrap_up(
         self,

@@ -24,7 +24,9 @@ LANGUAGES: dict[str, str] = {
     "hi": "Hindi",
     "hinglish": "Hinglish",
 }
-REPLY_LANGUAGES = ("auto", *LANGUAGES)
+#: English, or Hinglish in Latin letters when they speak Hindi or Hinglish: never Devanagari.
+ENGLISH_OR_HINGLISH = "en_hinglish"
+REPLY_LANGUAGES = ("auto", *LANGUAGES, ENGLISH_OR_HINGLISH)
 DEFAULT_LANGUAGES = ("hinglish", "en", "hi")
 DEFAULT_WAKE_PHRASE = "Hey Ira"
 # Where learning may come from; each is switched on by the person. A Mac is switched
@@ -200,6 +202,10 @@ REPLY_RULES = {
     "en": "Always reply in English.",
     "hi": "Always reply in Hindi, in Devanagari.",
     "hinglish": "Always reply in Hinglish, in Latin letters.",
+    ENGLISH_OR_HINGLISH: "Reply in English. When their latest message is in Hindi or Hinglish, "
+    "in Devanagari or in Latin letters, reply in Hinglish in Latin letters instead. Never write "
+    "Devanagari, whatever earlier messages or tool results are written in. Keep names, titles "
+    "and addresses as they are.",
 }
 
 
