@@ -95,6 +95,24 @@ async def test_a_business_tier_one_tool_in_the_next_message():
     assert ran == ["web_lookup"] and refused(events) == ["save_note"]
 
 
+async def test_a_read_verdict_never_stands_in_for_an_acts():
+    from ira.asked import READ_RULE, AskedFor
+    from ira.models.base import ChatResponse, ProviderError
+    from ira.models.gateway import Gateway
+
+    provider = ScriptedProvider()
+
+    async def chat(model: str, messages: list[Message], *args: Any, **options: Any) -> Any:
+        if messages[0].text == READ_RULE:
+            raise ProviderError("down", kind="server")  # no answer: the read goes on
+        return ChatResponse(text="[]", model=model)  # the act: not asked for
+
+    provider.chat = chat  # type: ignore[method-assign]
+    check = AskedFor(Gateway({"fake": provider}, {"default": ["fake:m"]}), ["kya time hua"])
+    assert await check.may_read("screen_read", "Read the screen.")
+    assert not await check.allows("screen_read", "Read the screen.")
+
+
 def _tool_message(name: str, content: str) -> Message:
     return Message(role="tool", content=content, tool_call_id="c1", name=name)
 

@@ -74,6 +74,9 @@ class AskedFor:
         self.seconds = seconds
         self.nothing_named = False
         self.known: dict[str, bool] = {}
+        # A read's verdict is another question's answer (no answer counts as yes): kept apart,
+        # so it can never stand in for an act's.
+        self.reads: dict[str, bool] = {}
         self.unreadable = 0
         self.calls = 0
         self.elapsed = 0.0
@@ -102,10 +105,10 @@ class AskedFor:
     async def may_read(self, name: str, description: str) -> bool:
         """Whether a read has anything to do with what they said. No answer is a yes: it goes only
         to them."""
-        if name not in self.known:
+        if name not in self.reads:
             yes = await self._ask({name: description}, READ_RULE)
-            self.known[name] = yes is None or name in yes
-        return self.known[name]
+            self.reads[name] = yes is None or name in yes
+        return self.reads[name]
 
     async def _ask(self, actions: dict[str, str], rule: str) -> set[str] | None:
         """The names the answer says, or None when there is no answer to go by."""
