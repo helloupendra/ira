@@ -10,6 +10,11 @@ Each turn also offers the person's own tools (their devices, the skills they
 switched on). What those return is untrusted: it reaches the model wrapped as
 data, and once a turn has read any, it cannot propose a Tier 2 or 3 action.
 Every call is written to "What Ira did", without its arguments or result.
+
+A question the fast path knows (docs/fast-path.md) is answered before any model: one read-only
+tool, run live, and a fixed sentence in the person's language. When no route is sure, or the
+tool fails, the turn goes to the model as usual; a model turn answered from one read-only call
+may teach the fast path a new route, with the person's consent.
 """
 
 from __future__ import annotations
@@ -21,9 +26,10 @@ import inspect
 import json
 import logging
 import re
+import secrets
 import time
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,6 +41,8 @@ from ira.asked import AskedFor
 from ira.conversations import Conversations
 from ira.devices.hub import asked_from
 from ira.devices.naming import Roster, named_devices
+from ira.fastpath.answers import answer_language, render, worded_text
+from ira.fastpath.service import FastPath, Offered, Plan
 from ira.language import detect, in_dutch, written_in_latin
 from ira.models.base import ChatResponse, Message, StreamDone, TextDelta, ToolCall
 from ira.models.gateway import Gateway, GatewayError
@@ -335,6 +343,17 @@ class ToolRun:
     spent: bool = False  # refused for what it is, not how it was called: trying again cannot help
 
 
+@dataclass
+class FastAnswer:
+    """A question answered on the fast path: its route's call, what the tool returned, the
+    answer, and when the turn began (time.monotonic)."""
+
+    plan: Plan
+    run: ToolRun
+    text: str
+    started: float
+
+
 # The person's own tools for one turn: their devices', and the skills they switched on.
 PersonalTools = Callable[[int | None], list[PersonalTool]]
 
@@ -483,6 +502,8 @@ class Assistant:
         self.device_label: Callable[[int], str] = lambda device_id: f"device {device_id}"
         # Told each finished turn, without delaying it: (person, their message). Learning.
         self.after_turn = after_turn
+        # Questions answered from her own tools before any model, and learned from turns.
+        self.fast_path: FastPath | None = None
         self._background: set[asyncio.Task[Any]] = set()
         self._locks: dict[str, asyncio.Lock] = {}
         self._waiting: dict[str, int] = {}
@@ -747,6 +768,11 @@ class Assistant:
                     async for event in answer:
                         yield event
                 return
+            fast = await self._fast_answer(text, conversation_id, channel, actor, user_id)
+            if fast is not None:
+                for event in self._fast_reply(fast, text, conversation_id, user_id):
+                    yield event
+                return
             before = self.modes.get(user_id).mode if user_id is not None else None
             turn = self._turn(text, conversation_id, channel, actor, stream, user_id)
             async with contextlib.aclosing(turn):
@@ -1003,6 +1029,7 @@ class Assistant:
         last_words = ""  # what the round before a forced one said, in case that one says nothing
         goal_words = ""  # what it said before it was asked to go on, while no tool has run since
         used: list[str] = []
+        runs: list[ToolRun] = []  # each call's outcome, for the fast path to learn from
         rounds_of: Counter[str] = Counter()
         in_a_row: Counter[tuple[str, str]] = Counter()  # the same call, round after round
         spent: set[str] = set()
@@ -1369,6 +1396,7 @@ class Assistant:
                     )  # fmt: skip
                 tainted = tainted or run.untrusted
                 used.append(call.name)
+                runs.append(run)
                 if run.outcome == "refused":  # and not again and again in other words
                     refusals[call.name] += 1
                     if run.spent or refusals[call.name] >= SAME_TOOL_ROUNDS:
@@ -1454,6 +1482,8 @@ class Assistant:
                 if message.role == "assistant":
                     message.private = True
         ids = self.conversations.append(conversation_id, history[start:])
+        if text is not None and not confirmed and said_in == "later" and len(runs) == 1:
+            self._learn_route(user_id, asked, runs[0], ids[-1], personal)
         if self.after_turn is not None and user_id is not None and text is not None:
             task = asyncio.create_task(self.after_turn(user_id, text))
             self._background.add(task)
@@ -1470,6 +1500,149 @@ class Assistant:
             "asked_unreadable": asked_check.unreadable,
             "said_in": said_in,
         }
+
+    # The fast path (docs/fast-path.md).
+
+    def fast_tools(
+        self, user_id: int, personal: dict[str, PersonalTool] | None = None
+    ) -> dict[str, tuple[Offered, PersonalTool | None]]:
+        """What the fast path may call for this person: the business's tools that only read
+        and return its own data, and Ira's own reads (notes, the market feed). Never a device's,
+        a connection's, the web's, Drop's or the feed's: what those return is others' words."""
+        out: dict[str, tuple[Offered, PersonalTool | None]] = {}
+        for tool in self.registry:
+            reads = tool.kind == "read" and tool.tier == 0 and not tool.untrusted
+            if reads and self.registry.is_enabled(tool.name):
+                names = frozenset(tool.args_model.model_fields)
+                out[tool.name] = (Offered(tool.name, names, worded=True), None)
+        if personal is None:
+            own = self.personal_tools(user_id) if self.personal_tools is not None else []
+            personal = {t.name: t for t in own}
+        for extra in personal.values():
+            if extra.tier == 0 and extra.source == "ira" and extra.name not in self.registry:
+                names = frozenset(extra.parameters.get("properties") or {})
+                out[extra.name] = (Offered(extra.name, names), extra)
+        return out
+
+    async def _fast_answer(
+        self, text: str, conversation_id: str, channel: str, actor: str, user_id: int | None
+    ) -> FastAnswer | None:
+        """A question a route knows, answered by its one read-only tool, run now, and a fixed
+        sentence: no model. None when no route is sure, the tool fails, or what it returned
+        cannot be said that way; the model answers then, as it would have."""
+        fast = self.fast_path
+        if fast is None or user_id is None or not fast.on_for(user_id):
+            return None
+        started = time.monotonic()
+        tools = self.fast_tools(user_id)
+        try:
+            plan = fast.plan(user_id, text, {name: offered for name, (offered, _) in tools.items()})
+        except Exception:  # the fast path must never cost the person their answer
+            log.exception("the fast path could not read a question; the model answers")
+            return None
+        if plan is None:
+            return None
+        extra = tools[plan.tool][1]
+        arguments = json.dumps(plan.arguments, ensure_ascii=False)
+        call = ToolCall(f"fast_{secrets.token_hex(6)}", plan.tool, arguments)
+        personal = {extra.name: extra} if extra is not None else {}
+        run = await self._run_tool(call, conversation_id, channel, actor, user_id, personal)
+        if not run.ok:
+            if run.outcome != "refused":  # refused for its rate, not for what it is
+                fast.failed(user_id, plan, run.content)
+            return None
+        prefs = self.user_settings.get(user_id)
+        made = render(
+            plan.tool,
+            run.content,
+            language=answer_language(text, prefs.reply_language),
+            prefs=prefs,
+            now=self.clock(),
+            spoken=channel == "voice",
+            worded=plan.worded,
+        )
+        if made.failed is not None:
+            fast.failed(user_id, plan, made.failed)
+        if made.text is None:
+            return None
+        return FastAnswer(plan, run, made.text, started)
+
+    def _fast_reply(
+        self, fast: FastAnswer, text: str, conversation_id: str, user_id: int | None
+    ) -> Iterator[dict[str, Any]]:
+        """The fast path's answer, kept as a model turn would be (the call, its result, the
+        answer), so that the next turn's model sees what was said and from what."""
+        run, call = fast.run, fast.run.call
+        ids = self.conversations.append(
+            conversation_id,
+            [
+                Message(role="user", content=text),
+                Message(role="assistant", content="", tool_calls=[call]),
+                Message(
+                    role="tool",
+                    content=run.content,
+                    tool_call_id=call.id,
+                    name=call.name,
+                    private=run.private,
+                ),
+                Message(role="assistant", content=fast.text),
+            ],
+        )
+        if user_id is not None and self.fast_path is not None:
+            self.fast_path.answered(user_id, fast.plan, ids[-1])
+        milliseconds = round((time.monotonic() - fast.started) * 1000, 1)
+        log.info(
+            "fast path: %s answered with %s in %.0f ms", fast.plan.route, call.name, milliseconds
+        )
+        preview = _preview(run.content)
+        if self.after_turn is not None and user_id is not None:
+            task = asyncio.create_task(self.after_turn(user_id, text))
+            self._background.add(task)
+            task.add_done_callback(self._background.discard)
+        yield {
+            "type": "tool",
+            "id": call.id,
+            "name": call.name,
+            "arguments": call.parsed_arguments() or {},
+        }
+        yield {"type": "tool_result", "id": call.id, "name": call.name, "ok": True, **preview}
+        yield {"type": "delta", "text": fast.text}
+        yield {
+            "type": "done",
+            "text": fast.text,
+            "model": None,
+            "message_id": ids[-1],
+            "said_in": "fast path",
+            "route": fast.plan.route,
+            "fast_ms": milliseconds,
+        }
+
+    def _learn_route(
+        self,
+        user_id: int | None,
+        asked: str,
+        run: ToolRun,
+        message_id: int,
+        personal: dict[str, PersonalTool],
+    ) -> None:
+        """A model turn answered from exactly one read-only call: the fast path may learn its
+        route, if the person lets Ira learn from what they say (FastPath.learn checks)."""
+        if self.fast_path is None or user_id is None:
+            return
+        if not run.ok or run.outcome != "ok" or run.untrusted or run.pending is not None:
+            return
+        found = self.fast_tools(user_id, personal).get(run.call.name)
+        if found is None:
+            return
+        offered = found[0]
+        if offered.worded and not worded_text(run.content):
+            return  # it returned data, not words: nothing to read back without a model
+        try:
+            self.fast_path.learn(
+                user_id, asked, offered, run.call.parsed_arguments() or {}, message_id
+            )
+        except Exception:  # learning must never cost the person their answer
+            log.exception("learning a fast-path route failed")
 
     async def _again_in_language(
         self,

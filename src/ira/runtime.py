@@ -20,12 +20,13 @@ from ira.conversations import Conversations
 from ira.devices import DeviceHub, Devices
 from ira.drop import Drop
 from ira.droplinks import DropLinks
+from ira.fastpath.service import FastPath
 from ira.feed import CITED, MIN_KEY_CHARS, ON_SCREEN, Feed
 from ira.learning.learner import Learner
 from ira.learning.people import people_tools
 from ira.learning.reminders import reminder_tools
 from ira.learning.service import LearningService
-from ira.market import MarketFeed
+from ira.market import MarketFeed, quote_tool
 from ira.models.anthropic import AnthropicProvider
 from ira.models.base import ChatProvider
 from ira.models.fake import RouterProvider
@@ -42,7 +43,7 @@ from ira.tools.actions import ActionGuard
 from ira.tools.loader import load_tool_modules
 from ira.tools.personal import PersonalTool
 from ira.tools.registry import ToolContext, ToolRegistry, default_registry
-from ira.usersettings import UserSettings
+from ira.usersettings import UserSettings, now_for
 from ira.voice.providers import (
     ChatAudioSTT,
     FakeSTT,
@@ -104,6 +105,8 @@ class Runtime:
     businesses: Businesses = field(init=False)
     # Notes each person asked Ira to keep word for word.
     notes: Notes = field(init=False)
+    # Questions answered from her own tools before any model (docs/fast-path.md).
+    fast_path: FastPath = field(init=False)
     # The live calls open now, by their conversation: a confirmed action carries on in its call.
     live_calls: dict[str, Any] = field(default_factory=dict)
     # Approval windows: one PIN on a screen-control action covers the next steps on a device.
@@ -152,6 +155,15 @@ class Runtime:
         self.notes = Notes(self.store, self.assistant.user_settings)
         if self.assistant.notes is None:
             self.assistant.notes = self.notes.lines
+        self.fast_path = FastPath(
+            self.store,
+            self.assistant.user_settings,
+            allowed=self.learning.allowed,
+            notes=self.notes,
+            symbols=self.market_symbols,
+        )
+        if self.assistant.fast_path is None:
+            self.assistant.fast_path = self.fast_path
         if self.assistant.switched_off is None:
             self.assistant.switched_off = self.switched_off
         if self.assistant.server_notes is None:
@@ -343,6 +355,18 @@ class Runtime:
             )
         ]
 
+    def market_tools(self, user_id: int) -> list[PersonalTool]:
+        """``market_quote``, when a market feed is set up: one price, read when asked."""
+        if self.market is None:
+            return []
+        settings = self.assistant.user_settings
+        return [quote_tool(lambda: self.market, lambda at: now_for(settings.get(user_id), at))]
+
+    def market_symbols(self) -> list[str]:
+        """What the market feed last had prices for, by key: the symbols a question may name."""
+        symbols = getattr(self.market, "symbols", None)
+        return symbols() if callable(symbols) else []
+
     async def _run_personal_action(self, pending: Any) -> Any:
         """A confirmed action of the person's own tool, found again by its name."""
         from ira.tools.registry import ToolError
@@ -370,6 +394,7 @@ class Runtime:
         if self.assistant.user_settings.get(user_id).web_search:
             tools += self.search.tools()
         tools += self.mode_tools(user_id)
+        tools += self.market_tools(user_id)
         tools += self.feed_tools(user_id)
         if self.learning is not None and self.learner is not None:
             tools += reminder_tools(self.learning, user_id, self.learner.zone(user_id))

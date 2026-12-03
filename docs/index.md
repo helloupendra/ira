@@ -33,6 +33,10 @@ runs it after the owner confirms with a PIN.
   tokens and cost, on a phone or a laptop.
 - **Runs with no key.** A keyword-routing demo provider makes the example
   clinic work out of the box.
+- **Answers without a model.** A question Ira knows ("nifty kitna hai")
+  is answered from her own tools first, read live, in milliseconds; she
+  learns new ones from your conversations only if you let her. See
+  [Answers without the model](fast-path.md).
 - **Your own assistant, too.** Install Ira for Mac, and Ira finds and reads
   your files, reads the window in front of you and your browser tabs, and
   searches the web and the news, for you alone, when you ask. See [Your own

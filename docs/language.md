@@ -29,6 +29,11 @@ jaaye, batana".
   person chose (`reply_language`: `auto`, `en`, `hi`, `hinglish`). `en_hinglish`
   answers in English, and in Hinglish in Latin letters when the person writes
   or speaks Hindi or Hinglish, in either script; it never writes Devanagari.
+- **Fixed answers, in kind.** A question the fast path knows ("nifty
+  kitna hai", "निफ्टी का भाव") is read with a small table of words in all
+  three languages, no model, and answered from templates in English,
+  Hinglish and Hindi that follow the same reply setting. See
+  [Answers without the model](fast-path.md).
 - **A bilingual Indian voice.** With Amazon Polly and an Indian English or
   Hindi voice (Kajal speaks both), a reply in Devanagari is spoken as `hi-IN`
   and everything else as `en-IN`, which reads Hinglish in Latin letters

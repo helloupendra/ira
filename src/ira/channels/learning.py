@@ -54,7 +54,9 @@ PIN_STATUS = {"wrong_pin": 403, "locked": 423, "no_pin": 409}
 PHONE_TOKEN_LABEL = "iPhone Shortcuts"
 SOURCE_WORDS = {
     "phone": "Your phone: an iOS Shortcut tells Ira when you reach or leave a named place.",
-    "conversation": 'What you say: "main office nikal raha hoon" is noted, in your own words.',
+    "conversation": 'What you say: "main office nikal raha hoon" is noted, in your own words, '
+    'and a question Ira answered from one of her tools ("nifty kitna hai") is learned, so the '
+    "next one is answered without the model.",
     "feedback": "Your thumbs up and down on answers: how you like to be answered.",
 }
 
@@ -426,4 +428,7 @@ async def give_feedback(
     if body.note and body.note.strip():
         detail["note"] = " ".join(body.note.split())[:300]
     kept = await learning_of(runtime).record(who.user.id, "feedback", "feedback", detail=detail)
+    # A thumb on an answer the fast path gave, or learned a route from (docs/fast-path.md): down
+    # always counts, up only while learning from what they say and their thumbs is on.
+    runtime.fast_path.feedback(who.user.id, body.message_id, body.rating)
     return FeedbackKept(learned=kept is not None)

@@ -93,6 +93,9 @@ const IraPersonal = (() => {
     forget_person: "Forgot someone",
     remind_me: "Set a reminder",
     web_search: "Searched the web",
+    market_quote: "Read a market price",
+    note_read: "Read a note",
+    notes_list: "Listed your notes",
     news_search: "Searched the news",
   };
 
@@ -863,7 +866,7 @@ const IraPersonal = (() => {
 
   const SOURCE_NAMES = {
     phone: "Phone places: when your phone says you reached or left a place you named",
-    conversation: "Your plans: what you tell Ira about where you're going",
+    conversation: "What you say: where you're going, and the questions Ira learns to answer without the model",
     feedback: "Your thumbs: the thumbs up or down you give Ira's answers",
   };
   const KEEP_WORDS = { 30: "30 days", 60: "60 days", 90: "90 days", 180: "6 months", 365: "1 year" };
@@ -889,14 +892,117 @@ const IraPersonal = (() => {
   }
 
   async function renderKnows(body) {
-    const view = await loadLearning();
+    const [view, fast] = await Promise.all([loadLearning(), loadFastPath()]);
     if (!view) throw new Error("Learning isn't available on this server.");
     body.replaceChildren(
-      learningSwitches(view, body),
-      learningsList(view, body),
-      placesList(view, body),
-      remindersList(view, body),
-      phoneSection(view, body),
+      ...[
+        learningSwitches(view, body),
+        learningsList(view, body),
+        fast ? fastPathSection(fast, body) : null, // an older server has none
+        placesList(view, body),
+        remindersList(view, body),
+        phoneSection(view, body),
+      ].filter(Boolean),
+    );
+  }
+
+  // --- answers without the model (the fast path) -------------------------------------
+
+  const ROUTE_STATUS = {
+    live: "in use",
+    candidate: "learning: seen asked one way, waiting for a second",
+    demoted: "paused",
+  };
+
+  async function loadFastPath() {
+    try {
+      return await call("/v1/me/fast-path");
+    } catch {
+      return null;
+    }
+  }
+
+  // What a learned route does, in words: "reads the price you name from the market feed".
+  function routeWords(route) {
+    const [name, value] = Object.entries(route.arguments || {})[0] || [];
+    const slot = value && typeof value === "object" ? value.slot : null;
+    if (route.tool === "market_quote") return slot ? "reads the price you name from the market feed" : `reads ${value}'s price from the market feed`;
+    if (route.tool === "note_read") return slot ? "reads the note you name" : `reads your note “${value}”`;
+    if (route.tool === "notes_list") return "lists your notes";
+    return slot === "said" ? `asks ${words(route.tool)}, in your words` : `asks ${words(route.tool)}${name ? ` (${words(name)})` : ""}`;
+  }
+
+  function fastPathSection(fast, body) {
+    const error = el("p", { className: "error", role: "alert" });
+    const save = async (json) => {
+      error.textContent = "";
+      try {
+        await call("/v1/me/fast-path", { method: "PATCH", json });
+        await renderKnows(body);
+      } catch (problem) {
+        error.textContent = problem.message;
+      }
+    };
+    const on = el("input", { type: "checkbox", checked: fast.on });
+    on.addEventListener("change", () => save({ on: on.checked }));
+    const seeds = fast.seeds
+      .filter((seed) => seed.available)
+      .map((seed) => {
+        const box = el("input", { type: "checkbox", checked: seed.on });
+        box.addEventListener("change", () => save({ seeds: { [seed.id]: box.checked } }));
+        return skillRow(box, seed.title, el("span", { className: "muted small", text: `“${seed.example}”` }));
+      });
+    const list = el("ul", { className: "cards" });
+    if (!fast.routes.length) {
+      list.append(
+        el("li", {
+          className: "muted",
+          text: fast.learning
+            ? "None yet. When the model answers a question from one of Ira's own tools, she notes it; once you have asked it two ways, she answers it herself."
+            : "Ira learns new ones only while learning and “What you say” are on, above.",
+        }),
+      );
+    }
+    for (const route of fast.routes) {
+      const state = route.status === "live" && !fast.learning ? "resting while learning is off" : ROUTE_STATUS[route.status] || route.status;
+      const used = route.hits ? `answered ${route.hits} time${route.hits === 1 ? "" : "s"}` : "";
+      const problem = el("p", { className: "error", role: "alert" });
+      list.append(
+        el(
+          "li",
+          { className: "card" },
+          el("p", {}, "When you ask ", el("strong", { text: `“${route.example || route.pattern}”` }), `, Ira ${routeWords(route)}.`),
+          el("p", { className: "muted small", text: [state, used, route.why ? `last paused: ${route.why}` : ""].filter(Boolean).join(" · ") }),
+          el("button", {
+            type: "button",
+            className: "text-btn danger",
+            text: "Forget it",
+            onClick: async () => {
+              try {
+                await call(`/v1/me/fast-path/routes/${encodeURIComponent(route.id)}`, { method: "DELETE" });
+                await renderKnows(body);
+              } catch (failure) {
+                problem.textContent = failure.message;
+              }
+            },
+          }),
+          problem,
+        ),
+      );
+    }
+    return el(
+      "section",
+      { className: "stack" },
+      el("h3", { text: "Answers without the model" }),
+      el("p", {
+        className: "muted small",
+        text: "Questions Ira knows are answered from your own data first, in a moment: read fresh each time, with the data's own time. Anything else, or anything that asks her to do something, goes to the model.",
+      }),
+      el("fieldset", { className: "stack skills" }, skillRow(on, "Fast answers: on unless you switch them off. Switching off never needs your PIN.")),
+      seeds.length ? el("fieldset", { className: `stack skills${fast.on ? "" : " is-off"}` }, el("legend", { text: "Built in" }), seeds) : null,
+      el("h4", { text: "Learned from your questions" }),
+      list,
+      error,
     );
   }
 

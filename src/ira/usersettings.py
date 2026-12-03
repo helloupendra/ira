@@ -7,6 +7,8 @@
 * ``reply_language``: ``auto`` (the language they spoke) or a fixed one;
 * ``web_search``: whether web and news search are on for them. Off until
   they switch it on, with their PIN.
+* ``fast_path``: whether Ira answers the questions she knows from her own tools before
+  asking a model (docs/fast-path.md). On unless they switch it off.
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ class Prefs:
     timezone: str | None = None  # an IANA name, such as Asia/Kolkata; None: the server's
     approval_minutes: int | None = None  # None: the server's actions.approval_minutes
     drop_telegram: bool = False  # new Drop items go to the person's paired Telegram chat
+    fast_path: bool = True  # known questions answered from her own tools, before any model
 
 
 def clean_name(value: str, limit: int) -> str:
@@ -160,6 +163,8 @@ class UserSettings:
             prefs.timezone = raw["timezone"]
         # Off unless switched on. An older "off" row (False) stays off; on was never stored.
         prefs.drop_telegram = raw.get("drop_telegram") is True
+        # On unless switched off: it learns nothing by itself (docs/fast-path.md).
+        prefs.fast_path = raw.get("fast_path") is not False
         minutes = raw.get("approval_minutes")
         if isinstance(minutes, int) and (minutes == 0 or 5 <= minutes <= 60):
             prefs.approval_minutes = minutes

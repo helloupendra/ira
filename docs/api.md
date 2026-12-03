@@ -297,7 +297,10 @@ by its `routine` skill). See [Privacy](privacy.md) for what is kept.
 | `PATCH /v1/me/learnings/{id}` | a session | reword it (`text`); `400` if a number in it is not in its evidence |
 | `DELETE /v1/me/learnings/{id}` | a session | `LearningForgotten`: it and the observations behind it are deleted |
 | `GET /v1/me/reminders`, `DELETE /v1/me/reminders/{id}` | a session | your open reminders; cancel one |
-| `POST /v1/me/feedback` | a session | `FeedbackIn`: `message_id` (from `/v1/ask` or the stream's `done` event), `rating` (`up`, `down`), optional `note`. `learned` is false when learning or the feedback source is off; `404` for an answer that is not yours |
+| `POST /v1/me/feedback` | a session | `FeedbackIn`: `message_id` (from `/v1/ask` or the stream's `done` event), `rating` (`up`, `down`), optional `note`. `learned` is false when learning or the feedback source is off; `404` for an answer that is not yours. On an answer the fast path gave or learned from, down demotes its route (a built-in one is switched off for you) and up promotes it |
+| `GET /v1/me/fast-path` | `ask` | `FastPathView`: whether Ira answers the questions she knows without a model (`on`), whether she learns new ones (`learning`), the built-in routes and the learned ones. See [Answers without the model](fast-path.md) |
+| `PATCH /v1/me/fast-path` | a session | `FastPathUpdate`: `on`, and `seeds` (`{"desk": false}`); `400` for a built-in route that does not exist. Never needs the PIN |
+| `DELETE /v1/me/fast-path/routes/{id}` | a session | forget a learned route; `404` for one that is not yours |
 
 A learning's `text` is written from its `evidence` (median time, middle half,
 "seen on 9 of the last 15 weekdays") and every number in it is checked

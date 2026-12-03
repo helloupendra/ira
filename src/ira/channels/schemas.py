@@ -1535,6 +1535,62 @@ class FeedbackKept(BaseModel):
     )
 
 
+class FastPathSeed(BaseModel):
+    id: str = Field(description="price, work, schedule or desk.")
+    title: str = Field(description="What it answers.")
+    example: str = Field(description="A question it answers.")
+    tool: str = Field(description="The read-only tool it calls.")
+    on: bool = Field(description="False: you switched it off, or said an answer of it was bad.")
+    available: bool = Field(
+        description="Its tool is there for you: the market feed, your notes, a desk's own tool."
+    )
+
+
+class FastPathRoute(BaseModel):
+    id: str
+    pattern: str = Field(description='The question as tokens, such as "<symbol> price".')
+    tool: str = Field(description="The read-only tool it calls.")
+    arguments: dict[str, Any] = Field(
+        description='The call: each value a literal, or {"slot": "symbol", "title" or "said"}, '
+        "filled from the question."
+    )
+    language: str = Field(description="en, hinglish or hi: the latest wording's.")
+    status: Literal["candidate", "live", "demoted"] = Field(
+        description="candidate: seen in one wording, not used yet; live: in use; demoted: it "
+        "failed, you said no, or the model answered it another way; it is learned afresh."
+    )
+    example: str | None = Field(description="The latest question it was seen for, as asked.")
+    wordings: int = Field(
+        description="Differently worded questions seen since it was last demoted; 2 make it live."
+    )
+    seen: int = Field(description="Model turns that answered its question this way.")
+    hits: int = Field(description="Answers it gave without a model.")
+    failures: int = Field(description="Times its call failed or came back empty.")
+    why: str | None = Field(description="Why it was last demoted.")
+    created_at: float
+    updated_at: float
+    used_at: float | None = Field(description="When it last answered.")
+
+
+class FastPathView(BaseModel):
+    on: bool = Field(description="Ira answers the questions she knows before any model.")
+    learning: bool = Field(
+        description="New routes are learned, and learned ones used: learning and its "
+        "conversation source are on."
+    )
+    seeds: list[FastPathSeed] = Field(description="The built-in routes.")
+    routes: list[FastPathRoute] = Field(description="The routes learned from your questions.")
+
+
+class FastPathUpdate(BaseModel):
+    on: bool | None = None
+    seeds: dict[str, bool] | None = Field(
+        default=None,
+        max_length=10,
+        description='Built-in routes to switch on or off, by id: {"desk": false}.',
+    )
+
+
 class LearningEdit(BaseModel):
     text: str = Field(
         min_length=1,

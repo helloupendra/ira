@@ -33,6 +33,7 @@ from ira.channels import (
     devices,
     drop,
     drop_links,
+    fast_path,
     feed,
     learning,
     live,
@@ -761,6 +762,7 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
     app.include_router(me.router)
     app.include_router(devices.router)
     app.include_router(learning.router)
+    app.include_router(fast_path.router)
     app.include_router(live.router)
     app.include_router(connectors.router)
     app.include_router(connectors.callback)

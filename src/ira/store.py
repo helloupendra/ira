@@ -473,6 +473,40 @@ CREATE TABLE IF NOT EXISTS learnings (
     UNIQUE (user_id, key)
 );
 
+-- The fast path (docs/fast-path.md): questions answered by one read-only tool before any
+-- model. A learned route is a question's tokens, the call that answers it (its arguments a
+-- template: a literal, or a slot filled from the question) and how sure Ira is of it. Never
+-- what the tool returned. wordings: the distinct wordings seen since it was last demoted.
+CREATE TABLE IF NOT EXISTS fast_routes (
+    id         TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (id),
+    pattern    TEXT NOT NULL,
+    tool       TEXT NOT NULL,
+    arguments  TEXT NOT NULL,
+    language   TEXT NOT NULL,
+    status     TEXT NOT NULL, -- candidate, live or demoted
+    wordings   TEXT NOT NULL DEFAULT '[]',
+    example    TEXT,
+    seen       INTEGER NOT NULL DEFAULT 0, -- model turns that answered it this way
+    hits       INTEGER NOT NULL DEFAULT 0, -- answers it gave without a model
+    failures   INTEGER NOT NULL DEFAULT 0,
+    said_no    INTEGER NOT NULL DEFAULT 0, -- a thumbs down: back only on a thumbs up
+    why        TEXT, -- why it was last demoted
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    used_at    REAL,
+    UNIQUE (user_id, pattern, tool, arguments)
+);
+
+-- Which answer a route gave or was learned from, so that a thumb on it reaches the route.
+CREATE TABLE IF NOT EXISTS fast_answers (
+    message_id INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    route      TEXT NOT NULL, -- a learned route's id, or a built-in one's ("seed:price")
+    at         REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS fast_answers_user ON fast_answers (user_id, at);
+
 CREATE TABLE IF NOT EXISTS reminders (
     id              TEXT PRIMARY KEY,
     user_id         INTEGER NOT NULL REFERENCES users (id),

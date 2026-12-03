@@ -14,7 +14,8 @@ Everything here is in the Ira app: menu, **What Ira knows about you**.
     - **My phone**, when an iPhone Shortcut says you reached or left a
       place you named (steps below);
     - **What I tell Ira** about where you are going ("office se nikal raha
-      hoon");
+      hoon"), and the questions she can then answer without the model
+      ([Answers without the model](fast-path.md));
     - **My thumbs** on Ira's answers.
 3. Choose how long Ira keeps what it noticed (30 to 365 days; 90 by
    default). Older notes are deleted every day.
@@ -156,6 +157,7 @@ To stop it, delete the automations, or tap **Revoke** under **Your iPhone**.
 | What Ira noticed: the kind (left, reached, locked...), the time, the place name you gave, the device | as long as you chose: 30 to 365 days |
 | Remembered sentences, with their numbers | until you forget them or delete your data |
 | Notes, word for word | until you save over them or delete your data |
+| Questions answered without the model: the question's words as tokens, the tool and its arguments as a template, your latest wording | until you forget them or delete your data |
 | Reminders | until they go off or you cancel them |
 | Your thumbs: up or down, the answer's language and length, and your note | as long as you chose, like everything noticed |
 

@@ -30,6 +30,21 @@ switch it on.
   the server's `deliver` says (only the category and section on a locked
   screen), and asking Ira from inside a category, with the items she used.
 
+- **Answers without the model.** Ira reads a question herself first and,
+  when she knows it, answers from one read-only tool, run live, with a fixed
+  sentence in the person's language: "nifty kitna hai" gives "NIFTY 50 abhi
+  25,612.40 par hai, +0.32%, 14:05 IST tak." in about a millisecond plus
+  the feed's own time, instead of two model calls. Built in: prices from
+  the market feed (through the new `market_quote` tool, which the model can
+  call too), pending work and the schedule from their notes, and a trading
+  desk's check when the server has such a tool. New questions are learned
+  from conversations only with learning and its conversation source on,
+  used once two differently worded questions agree or on a thumbs up, and
+  demoted when they fail or get a thumbs down. Anything that asks for an
+  action, names two things, or does not match well goes to the model. Under
+  **What Ira knows about you**, with a switch and **Forget it**; see
+  `docs/fast-path.md`.
+
 - **Notes.** Ask Ira to keep something longer word for word (a work list,
   a plan) and she saves it as a note with `note_save`: up to 8,000
   characters, 30 notes a person. Her prompt carries only each note's title
