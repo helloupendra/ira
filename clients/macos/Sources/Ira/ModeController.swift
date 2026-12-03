@@ -497,6 +497,12 @@ final class ModeController: NSObject {
             if !panel.isVisible { panel.alphaValue = 0 }
             panel.orderFrontRegardless()
             fade(panel, to: 1, animated: animated)
+            // Measured again once SwiftUI has laid out what made the island show (an urgent alert is
+            // taller than the island was): the first measure can be a layout behind.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let host = self.islandHost else { return }
+                self.fitIsland(host.fittingSize)
+            }
         } else if let panel = islandPanel, panel.isVisible {
             fade(panel, to: 0, animated: animated) { [weak self] in
                 guard let self, !self.islandShown, self.stage.change == nil else { return }

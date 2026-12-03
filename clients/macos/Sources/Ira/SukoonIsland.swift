@@ -20,6 +20,17 @@ struct SukoonIsland: View {
 
     static let width: CGFloat = 520
 
+    /// When an alert was filed, as its header says it: the time alone for today, "Yesterday" or the
+    /// date before it otherwise, so an alert left from an earlier day never reads as just now.
+    static func when(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if calendar.isDate(date, inSameDayAs: now) { return time }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+            return "Yesterday \(time)"
+        }
+        return date.formatted(.dateTime.day().month(.abbreviated)) + ", " + time
+    }
+
     enum Palette {
         static let card = Color(.sRGB, red: 18 / 255, green: 18 / 255, blue: 22 / 255, opacity: 0.86)
         static let edge = Color.white.opacity(0.12)
@@ -126,9 +137,9 @@ struct SukoonIsland: View {
             .padding(.trailing, 92)
     }
 
-    private func large(_ text: AttributedString, lines: Int = 6) -> some View {
+    private func large(_ text: AttributedString, lines: Int = 6, size: CGFloat = 20) -> some View {
         Text(text)
-            .font(.system(size: 20, weight: .semibold))
+            .font(.system(size: size, weight: .semibold))
             .kerning(-0.4)
             .lineSpacing(1)
             .foregroundStyle(Palette.ink)
@@ -141,8 +152,8 @@ struct SukoonIsland: View {
     /// an event; or, with nothing yet, how to talk to it.
     @ViewBuilder private var words: some View {
         if let urgent = deck.urgent {
-            small((urgent.place ?? "Urgent") + (urgent.at.map { " · " + Date(timeIntervalSince1970: $0).formatted(date: .omitted, time: .shortened) } ?? ""))
-            large(AnswerText.attributed(urgent.title.isEmpty ? urgent.text : urgent.title, down: Palette.down, up: Palette.up), lines: 4)
+            small((urgent.place ?? "Urgent") + (urgent.at.map { " · " + SukoonIsland.when(Date(timeIntervalSince1970: $0)) } ?? ""))
+            large(AnswerText.attributed(urgent.title.isEmpty ? urgent.text : urgent.title, down: Palette.down, up: Palette.up), lines: 4, size: 17)
             if !urgent.title.isEmpty && !urgent.text.isEmpty {
                 Text(urgent.text).font(.system(size: 13)).foregroundStyle(Palette.dim).lineLimit(2)
             }
@@ -355,6 +366,9 @@ struct IslandRoot: View {
                 Color.clear.preference(key: IslandSize.self, value: geometry.size)
             })
             .onPreferenceChange(IslandSize.self) { size in resized(size) }
+            // Pinned to the panel's top right: if the panel is a frame behind a taller island (an
+            // urgent alert arriving), the cut falls on the shadow margin below, not on the words.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
     }
 }
 

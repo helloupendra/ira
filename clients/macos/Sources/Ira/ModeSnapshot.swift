@@ -159,6 +159,15 @@ enum ModeSnapshot {
         settle()
         save(islandImage(scene), to: folder, "sukoon-urgent.png")
 
+        // Sukoon: a long High item from the feed, filed yesterday (the owner's 4 Dec screenshot: the
+        // header was cut off at the top and "9:32 AM" read as today).
+        scene.deck.urgent = DeviceEvent(
+            event: "feed", title: "PAGE 09:32 — runs-not-up: 6 runs planned, 0 live. (for 2 min). No phone call: no call service is set up.",
+            text: "", at: Date().addingTimeInterval(-17 * 3600).timeIntervalSince1970, urgent: true,
+            feedID: 1, category: "Market", section: "Pager")
+        settle()
+        save(islandImage(scene), to: folder, "sukoon-urgent-long-yesterday.png")
+
         // Sukoon: the context's offer, with Roz khud karo.
         scene.deck.urgent = nil
         scene.deck.suggestion = ModeSuggestion(mode: .market, text: "Market khulne wala hai. Market mode on karun?", daily: true)
