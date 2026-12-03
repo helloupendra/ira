@@ -469,7 +469,7 @@ table: Market items are `now` in Market mode, `batch` in Kaam and `quiet` in
 Sukoon; GitHub items `now` in Kaam and `quiet` otherwise; any other category
 `quiet`; and a `high` item `now` in every mode. A `high` one is also an urgent
 `feed_alert` event (`data.urgency: urgent`), which the devices show in every
-mode.
+mode, and a push to the owner's browsers (below).
 
 `POST /v1/ask` and `/v1/ask/stream` take `category` (and `section`) when asked
 from inside a category, by the feed's owner only (anyone else: `404`). Ira is
@@ -479,6 +479,37 @@ conversation (`feed-market`, the categories' `conversation_id`), which `GET
 the stream's `done`) carries `cites`: the ids of the items `feed_read` gave it,
 up to 8, or null. Ira's `feed_read` tool (category, section, since, query,
 limit) is offered to the owner alone, and what it returns is marked as data.
+
+### Notifications with the app closed (Web Push)
+
+The feed's owner can have its `high` items (and `warn` ones, if they choose)
+pushed to their browsers with the app closed; see [Notifications with the app
+closed](personal-assistant.md#notifications-with-the-app-closed).
+
+| Route | Who | Does |
+| --- | --- | --- |
+| `GET /v1/me/push` | the feed's owner, signed in | `PushState`: `public_key` (the server's VAPID key, URL-safe base64: `applicationServerKey` for `PushManager.subscribe()`), `warn`, and `subscriptions` (`PushSubscriptionView[]`: `id`, `label`, `service`, `created_at`, `last_used_at`; never an endpoint or a key) |
+| `PATCH /v1/me/push` | the feed's owner, signed in | `PushChange` (`warn`: push warn items too). Returns `PushState` |
+| `POST /v1/me/push/subscriptions` | the feed's owner, signed in | `PushSubscribe`: what `PushSubscription.toJSON()` gives (`endpoint`, `keys.p256dh`, `keys.auth`) and an optional `label` (from the User-Agent when left out). `201` with the `PushSubscriptionView`; `200` when this browser was on already (its keys and label are renewed); `409` with 20 browsers on already; `422` for an endpoint that is not `https://` at a known push service, or keys that are not a P-256 key and a 16-byte secret |
+| `DELETE /v1/me/push/subscriptions/{id}` | the feed's owner, signed in | `204`; `404` for one that is not theirs |
+| `POST /v1/me/push/test` | the feed's owner, signed in | one test notification to each of their browsers now: `PushTestResult` (`sent`, `removed`: gone at their push service, `failed`) |
+
+For every other account, and on a server without a feed or with
+`push.enabled: false`, these answer `404` `{"detail": "Not Found"}`. They are a
+browser's settings, so an API or a device token gets `403`.
+
+A push is one `aes128gcm` message (RFC 8291) with a VAPID token (RFC 8292),
+`TTL` (a day for a `high` item, an hour for a `warn` one) and `Urgency`
+(`high`, `normal`). Its JSON, for the web app's service worker:
+
+```json
+{"kind": "feed", "title": "Desk down: the morning check failed", "body": "High · Market · Pager",
+ "tag": "feed-42", "url": "/#panel=feed&category=Market&item=42", "id": 42,
+ "category": "Market", "section": "Pager", "severity": "high", "at": 1795146310.0}
+```
+
+`title` is the item's (80 characters at most); the rest of its text is never
+sent. `url` opens the app at that item.
 
 ### Approvals
 

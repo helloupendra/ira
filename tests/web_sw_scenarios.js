@@ -54,7 +54,8 @@ class Cache {
 }
 
 async function newWorker() {
-  const world = { online: true, served: [], handlers: {} };
+  // shown: the notifications; windows: the app's open windows; opened: windows it opened.
+  const world = { online: true, served: [], handlers: {}, shown: [], windows: [], opened: [] };
   const stores = new Map();
   const caches = {
     async open(name) {
@@ -81,7 +82,21 @@ async function newWorker() {
       world.handlers[type] = handler;
     },
     skipWaiting() {},
-    clients: { claim() {} },
+    registration: {
+      async showNotification(title, options) {
+        world.shown.push({ title, options });
+      },
+    },
+    clients: {
+      claim() {},
+      async matchAll() {
+        return world.windows;
+      },
+      async openWindow(url) {
+        world.opened.push(url);
+        return null;
+      },
+    },
   };
   async function fetch(request) {
     if (!world.online) throw new TypeError("Failed to fetch");
@@ -111,6 +126,29 @@ async function newWorker() {
     return response;
   };
   world.stores = stores;
+  // A push as the browser hands it over: its data, or data that is not JSON.
+  world.push = async (payload) => {
+    let done;
+    const data = payload === undefined ? null : { json: () => (typeof payload === "string" ? JSON.parse(payload) : payload) };
+    world.handlers.push({ data, waitUntil: (promise) => (done = promise) });
+    await done;
+    return world.shown[world.shown.length - 1];
+  };
+  world.tap = async (notification) => {
+    let done;
+    let closed = false;
+    const event = { notification: { ...notification, close: () => (closed = true) }, waitUntil: (promise) => (done = promise) };
+    world.handlers.notificationclick(event);
+    await done;
+    return closed;
+  };
+  world.window = (url) => {
+    const client = { url, messages: [], focused: false };
+    client.postMessage = (message) => client.messages.push(message);
+    client.focus = async () => (client.focused = true);
+    world.windows.push(client);
+    return client;
+  };
   return world;
 }
 
@@ -149,7 +187,7 @@ const scenarios = {
     const world = await newWorker();
     await world.get("/live.js?v=26");
     assert.deepEqual(world.served, ["/live.js?v=26"]);
-    const kept = [...world.stores.get("ira-shell-v46").entries.keys()].filter((key) => key.includes("live.js"));
+    const kept = [...world.stores.get("ira-shell-v47").entries.keys()].filter((key) => key.includes("live.js"));
     assert.deepEqual(kept, [`${ORIGIN}/live.js`]);
     world.online = false;
     assert.equal(await text(await world.get("/live.js?v=27")), "copy of /live.js");
@@ -160,6 +198,57 @@ const scenarios = {
     world.online = false;
     assert.equal(await world.get("/v1/me/drop"), undefined);
     assert.equal(await world.get("/admin/"), undefined);
+  },
+
+  // --- pushes ---------------------------------------------------------------------------------
+
+  async "a push shows its title and where it is from, one per item"() {
+    const world = await newWorker();
+    const url = "/#panel=feed&category=Market&item=7";
+    const shown = await world.push({ title: "Desk down", body: "High · Market · Pager", tag: "feed-7", url, id: 7, category: "Market", at: 1795146310 });
+    assert.equal(shown.title, "Desk down");
+    assert.equal(shown.options.body, "High · Market · Pager");
+    assert.equal(shown.options.tag, "feed-7");
+    assert.equal(shown.options.renotify, true);
+    assert.equal(shown.options.timestamp, 1795146310000);
+    assert.deepEqual({ ...shown.options.data }, { url, id: 7, category: "Market" });
+  },
+
+  // Browsers revoke a subscription whose pushes show nothing, so even these show Ira.
+  async "a push that cannot be read still shows a notification"() {
+    const world = await newWorker();
+    assert.equal((await world.push("not json")).title, "Ira");
+    assert.equal((await world.push(undefined)).title, "Ira");
+    const odd = await world.push({ title: 42, body: { x: 1 } });
+    assert.equal(odd.title, "Ira");
+    assert.equal(odd.options.body, "");
+    assert.equal(odd.options.tag, undefined);
+  },
+
+  async "a push can only lead into this app"() {
+    const world = await newWorker();
+    for (const url of ["https://evil.example/x", "//evil.example/x", "javascript:alert(1)", 7]) {
+      assert.equal((await world.push({ title: "x", url })).options.data.url, "/", String(url));
+    }
+  },
+
+  async "a tap brings an open window to the item"() {
+    const world = await newWorker();
+    world.window("https://elsewhere.example/");
+    const app = world.window(`${ORIGIN}/`);
+    const closed = await world.tap({ data: { url: "/#panel=feed&category=Market&item=7" } });
+    assert.ok(closed);
+    assert.ok(app.focused);
+    assert.deepEqual(app.messages.map((m) => ({ ...m })), [{ type: "ira-open", url: "/#panel=feed&category=Market&item=7" }]);
+    assert.deepEqual(world.opened, []);
+  },
+
+  async "a tap with the app closed opens it at the item"() {
+    const world = await newWorker();
+    await world.tap({ data: { url: "/#panel=feed&category=Market&item=7" } });
+    assert.deepEqual(world.opened, ["/#panel=feed&category=Market&item=7"]);
+    await world.tap({ data: { url: "https://evil.example/" } });
+    assert.equal(world.opened[1], "/");
   },
 };
 

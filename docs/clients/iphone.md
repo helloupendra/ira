@@ -9,7 +9,8 @@ An iPhone gets Ira three ways:
    TestFlight ([below](#the-native-app-testflight)), or builds it with
    Xcode.
 2. **The Ira web app on your Home Screen**: everything the web app does,
-   with nothing to install from a store.
+   with nothing to install from a store, and notifications when your feed has
+   something urgent, even with Ira closed.
 3. **"Hey Siri, Ask Ira" as a Shortcut** you build, for an iPhone without
    the app.
 
@@ -173,9 +174,11 @@ These are Apple's rules for every app, not choices Ira made:
 - **Location only while using the app**, never in the background.
 - **No "Hey Ira" wake word.** iOS lets no app listen in the background for
   its own phrase; "Hey Siri, Ask Ira" is the iPhone's way.
-- **No notifications from Ira** while the app is closed (Ira does not send
-  push notifications yet). A reminder Ira adds with `reminders_add` is the
-  iPhone's own and alerts on time.
+- **No notifications from Ira for iPhone** while the app is closed: the
+  native app has no push notifications yet. The [web app on your Home
+  Screen](#notifications) does: use it alongside the app for your feed's
+  urgent items. A reminder Ira adds with `reminders_add` is the iPhone's own
+  and alerts on time.
 
 ### What stays on the iPhone
 
@@ -377,6 +380,42 @@ membership](https://developer.apple.com/support/compare-memberships/)).
 - Safari may ask for the microphone again after the app has been closed for
   a while. That is iOS, not Ira.
 
+### Notifications
+
+If your Ira has a feed and it is yours (`feed.owner`), the Home Screen app can
+wake your iPhone when a `high` item comes, such as your trading desk's
+morning alert, even with Ira closed and the iPhone locked. It needs iOS 16.4
+or later, and the app opened from the Home Screen: in a Safari tab iOS offers
+web apps no notifications at all.
+
+1. Add Ira to your Home Screen (the steps above), and open **Ira** from the
+   Home Screen. Sign in if it asks.
+2. Open the menu, then **Your devices**. **Notifications** is at the top.
+3. Tap **Turn on notifications**.
+4. iOS asks whether Ira may send notifications: tap **Allow**.
+5. Tap **Send a test**. A notification from Ira should arrive within a few
+   seconds; tap it and Ira opens.
+
+From then on, each `high` item shows its first line and where it is from
+(`High · Market · Pager`), never the rest of its text. Tap it and Ira opens at
+that item, where **Theek hai** answers it. Switch on **Warn items too** for
+`warn` items as well, in the mode that shows them at once (Market items in
+Market mode). [What comes and when](../personal-assistant.md#notifications-with-the-app-closed).
+
+- **Focus and Do Not Disturb** apply to Ira like any app. To let Ira through
+  while you sleep, add it under **Settings → Focus → (your Focus) → Apps**.
+- **Lock screen previews**: **Settings → Notifications → Ira → Show
+  Previews** decides whether the first line shows while the iPhone is locked.
+- **Signing out** of the web app turns its notifications off; turn them on
+  again after you sign in.
+- **Removing Ira from the Home Screen** ends its notifications. Your Ira
+  forgets that iPhone the next time it sends it something.
+- **No notification?** Check **Settings → Notifications → Ira** is allowed,
+  and that Notifications on **Your devices** says "On in this browser". If it
+  says notifications are blocked, allow them in those Settings and come back.
+  If it asks you to add Ira to the Home Screen, you opened it in Safari: open
+  it from the Home Screen instead.
+
 ## "Hey Siri, Ask Ira" with a Shortcut
 
 For an iPhone without Ira for iPhone. The Shortcut takes your words with the
@@ -446,6 +485,7 @@ phone if one is paired, and in Telegram if you linked it.
 | --- | --- | --- | --- |
 | Talk, type, live call, barge-in | yes | yes, while the app is open | yes |
 | A call with the screen locked | yes | no | yes |
+| Your feed's urgent items with the app closed | no, not yet | yes: the Home Screen web app, iOS 16.4 or later | not from the app (only while its connection is up); yes from the web app in Chrome |
 | Siri / assistant button | "Hey Siri, Ask Ira", "Tell Ira", "Talk to Ira" | a Shortcut you build | long-press the power button |
 | Background wake word | no: iOS allows none | no | not yet |
 | Your contacts, calendar, reminders, location | yes, while Ira is open | no (Ira reads a calendar through [Google](../connectors.md#google-gmail-and-calendar-read-only)) | yes |
@@ -477,3 +517,10 @@ the screen lock, the audio session, Report, and the Siri token page. These
 need a real iPhone to confirm: the silent switch, whether a call's sound
 comes from the speaker or the earpiece, the microphone prompt in a Home
 Screen app, and Siri running the Shortcut.
+
+**Notifications** were tested with fakes: the server's encryption byte for
+byte against RFC 8291's own example, each push decrypted with a fake
+browser's key, the push services as a mock (a `410` forgets a browser), and
+the web app's button and service worker in Node with the browser's parts
+stubbed. Apple's push service and a real iPhone's prompt, lock screen and tap
+are the parts a real iPhone confirms: **Send a test** does exactly that.

@@ -28,6 +28,21 @@ switch it on.
   can be read into a GitHub category every few minutes. Only the account
   `feed.owner` names ever sees any of it: everyone else gets `404`.
 
+- **Notifications with the app closed (Web Push).** The feed's owner can turn
+  on notifications in the web app (**Your devices → Notifications**), in any
+  browser and in the iPhone's Home Screen app (iOS 16.4 or later): a `high`
+  item then wakes the device even with Ira closed, and a tap opens Ira at it.
+  `warn` items too, if switched on, in the mode that shows them at once.
+  - It follows the feed's rules: nothing batched or quiet, nothing answered or
+    read on another device before the push went, never an item's body.
+  - Standard Web Push (RFC 8030, 8291, 8292) on `cryptography` and `httpx`,
+    with no new dependency; the encryption matches RFC 8291's own example.
+  - Sent in the background: a slow or failing push service never delays the
+    sender. A browser its push service calls gone is forgotten.
+  - The key is `IRA_VAPID_PRIVATE_KEY` (`ira push key`) or `data/vapid.key`,
+    made on first use. Subscriptions are sealed like connection tokens, and
+    go only to Apple's, Google's, Mozilla's and Microsoft's push services.
+
 - **Your feed on the Mac.** Ira for Mac 0.3.0 shows the feed's categories
   (Market, GitHub) beside Chat: section chips with what is new, a newest-first
   timeline in IST with warn and high marks, live arrivals, read marks shared

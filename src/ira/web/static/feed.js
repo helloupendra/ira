@@ -17,6 +17,11 @@ const IraFeed = (() => {
   let seen = null;
   let view = { category: null, section: "" };
   let open = null; // the panel while it shows the feed: {root, list, more, items, hasMore}
+  let loading = null; // the first refresh after signing in
+  let focus = null; // an item to bring into view once it is drawn (a notification's)
+
+  // Notifications this device showed that the person has now seen here (push.js).
+  const seenHere = (what) => typeof IraPush !== "undefined" && IraPush.clear(what);
 
   // --- small helpers ------------------------------------------------------------------
 
@@ -155,6 +160,12 @@ const IraFeed = (() => {
       open.list.append(itemNode(item));
     }
     drawState();
+    const wanted = focus !== null && Array.from(open.list.children).find((li) => li.dataset && li.dataset.id === String(focus));
+    if (wanted) {
+      focus = null;
+      wanted.dataset.focus = "";
+      if (wanted.scrollIntoView) wanted.scrollIntoView({ block: "center" });
+    }
   }
 
   // --- drawing ------------------------------------------------------------------------
@@ -195,8 +206,9 @@ const IraFeed = (() => {
     }
   }
 
-  // An item answered here or on another client: its button goes.
+  // An item answered here or on another client: its button goes, and its notification.
   function answered(id) {
+    seenHere({ id });
     if (!open) return;
     const item = open.items.find((i) => i.id === id);
     if (item) item.acked = true;
@@ -270,6 +282,7 @@ const IraFeed = (() => {
       return;
     }
     markSeen(category, view.section);
+    seenHere({ category: category.name }); // on screen here: its notifications have done their job
     showEntries();
     open = { ...open, items: [], hasMore: false };
     open.list.replaceChildren();
@@ -377,15 +390,30 @@ const IraFeed = (() => {
 
   function entered() {
     seen = null;
-    view = load(VIEW, { category: null, section: "" });
-    refresh();
+    const going = focus !== null ? view : null; // a notification's link came first
+    view = going || load(VIEW, { category: null, section: "" });
+    loading = refresh();
   }
 
   function left() {
     categories = null;
     open = null;
+    loading = null;
+    focus = null;
     showEntries();
   }
 
-  return { entered, left, render, pushed, changed, available: () => Boolean(categories) };
+  // Once the server said whether this person has a feed (a link waits for it).
+  function ready() {
+    return loading || (loading = refresh());
+  }
+
+  // Open next at this category, with this item brought into view (a notification's link).
+  function goTo(category, id) {
+    view = { category: String(category), section: "" };
+    save(VIEW, view);
+    focus = id;
+  }
+
+  return { entered, left, render, pushed, changed, ready, goTo, available: () => Boolean(categories) };
 })();

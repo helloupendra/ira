@@ -1,5 +1,6 @@
 """The web app's service worker (plain JavaScript, no build step), run in Node with a browser's
-parts stubbed: offline, a versioned script is the script, never the app's page."""
+parts stubbed: offline, a versioned script is the script, never the app's page; a push shows a
+notification, and a tap opens the app at its item."""
 
 from __future__ import annotations
 

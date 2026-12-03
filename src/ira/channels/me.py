@@ -37,6 +37,8 @@ from ira.devices.store import SKILLS
 from ira.feed import delete_user as feed_delete
 from ira.feed import export as feed_export
 from ira.modes import Mode, ModeState
+from ira.push import delete_user as push_delete
+from ira.push import export as push_export
 from ira.runtime import Runtime
 from ira.usersettings import (
     DEFAULT_WAKE_PHRASE,
@@ -424,6 +426,8 @@ def export_data(runtime: Runtime, principal: Principal) -> dict[str, Any]:
         "drop_links": runtime.drop_links.export(user_id),
         # The feed's items, for its owner (nobody else has any).
         "feed": feed_export(runtime.store, user_id),
+        # Browsers with notifications on: their names and times, never an endpoint or a key.
+        "push_subscriptions": push_export(runtime.store, user_id),
     }
 
 
@@ -508,6 +512,7 @@ async def delete_my_data(
         runtime.drop.delete_user(user_id)  # the items and their files
         runtime.drop_links.delete_user(user_id)
         feed_delete(store, user_id)
+        push_delete(store, user_id)
         store.execute("DELETE FROM device_pairings WHERE user_id = ?", (user_id,))
         devices = store.execute("DELETE FROM devices WHERE user_id = ?", (user_id,)).rowcount
         settings = store.execute("DELETE FROM user_settings WHERE user_id = ?", (user_id,)).rowcount

@@ -1,9 +1,10 @@
 // A minimal service worker: it makes the app installable and keeps the shell
 // available offline. It never touches /v1 (the API) or /admin: answers,
 // audio and actions must always come from the server, never from a cache.
-// It also takes what is shared to the installed app (Share → Ira) for Drop.
+// It also takes what is shared to the installed app (Share → Ira) for Drop,
+// and shows the server's pushes (a high feed item) with the app closed.
 
-const CACHE = "ira-shell-v46";
+const CACHE = "ira-shell-v47";
 const SHARE = "ira-share";
 const SHELL = [
   "/",
@@ -12,6 +13,7 @@ const SHELL = [
   "/theme.js",
   "/modes.js",
   "/feed.js",
+  "/push.js",
   "/personal.js",
   "/live.js",
   "/style.css",
@@ -89,6 +91,63 @@ self.addEventListener("fetch", (event) => {
       })
       .catch(() => offline(event.request, url)),
   );
+});
+
+// --- pushes ---------------------------------------------------------------------------------
+// The server sends JSON: a title, a short body, a tag (one notification per item) and the
+// app's own address to open. Every push shows a notification, as browsers require of a
+// subscription made with userVisibleOnly, even one that cannot be read.
+
+function ownPath(address) {
+  try {
+    const url = new URL(typeof address === "string" ? address : "/", self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
+}
+
+function pushed(event) {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const text = (value, limit) => (typeof value === "string" ? value.slice(0, limit) : "");
+  const options = {
+    body: text(data.body, 200),
+    icon: "/icon-192.png",
+    badge: "/icon-192.png",
+    data: { url: ownPath(data.url), id: data.id, category: text(data.category, 80) },
+  };
+  if (text(data.tag, 80)) {
+    options.tag = text(data.tag, 80);
+    options.renotify = true; // the same item sent again still sounds
+  }
+  if (typeof data.at === "number") options.timestamp = Math.round(data.at * 1000);
+  return self.registration.showNotification(text(data.title, 120) || "Ira", options);
+}
+
+self.addEventListener("push", (event) => {
+  event.waitUntil(pushed(event));
+});
+
+// A tap: the app comes forward at the item, in a window already open if there is one.
+async function opened(notification) {
+  const path = ownPath(notification.data && notification.data.url);
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+  if (open) {
+    open.postMessage({ type: "ira-open", url: path });
+    return open.focus();
+  }
+  return self.clients.openWindow(path);
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(opened(event.notification));
 });
 
 // Offline: a shell file by its path, whatever "?v=" the page put on it. Only a page load falls

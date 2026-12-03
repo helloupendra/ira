@@ -1,6 +1,7 @@
 """The web app's feed (plain JavaScript, no build step), run in Node with a browser's parts
 stubbed: a feed item's Telegram-style HTML becomes only allowed elements, the feed shows only
-when the server has one for this person, and live items land where they belong."""
+when the server has one for this person, live items land where they belong, and a
+notification's link opens the feed at its item."""
 
 from __future__ import annotations
 

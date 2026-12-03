@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -98,6 +99,9 @@ class Runtime:
     feed: Feed | None = None
     # The feed owner's GitHub activity, read every few minutes; None unless feed.github is set.
     github_feed: Any = None
+    # Notifications to the feed owner's browsers with the app closed (Web Push); None
+    # without a feed, or with push.enabled false.
+    web_push: Any = None
     # What each person let Ira notice about their day, and what it learned.
     learning: LearningService | None = None
     learner: Learner | None = None
@@ -137,6 +141,7 @@ class Runtime:
                 seconds=market.cache_seconds,
             )
         self._set_up_feed()
+        self._set_up_push()
         if self.learning is None:
             hub = self.hub
             self.learning = LearningService(
@@ -270,10 +275,44 @@ class Runtime:
                 on_new=self.feed_added,
             )
 
+    def _set_up_push(self) -> None:
+        """Web Push for the feed's owner. The key is read (or made) on first use; one in the
+        environment is checked now, so a bad IRA_VAPID_PRIVATE_KEY stops the start."""
+        cfg = self.settings.push
+        if self.web_push is not None or self.feed is None or not cfg.enabled:
+            return
+        from ira.connectors.sealed import Sealer
+        from ira.connectors.sealed import load_key as secret_key
+        from ira.push import Subscriptions, WebPush
+        from ira.webpush import ENV, PushError, VapidKey, load_key
+
+        if os.environ.get(ENV, "").strip():
+            try:
+                VapidKey.from_text(os.environ[ENV])
+            except PushError as exc:
+                raise ConfigError(str(exc)) from None
+        sealer: list[Any] = []
+
+        def seal() -> Any:
+            if not sealer:  # made on first use: the key file is not needed until then
+                sealer.append(Sealer(secret_key(self.settings.data_dir)))
+            return sealer[0]
+
+        public = self.public_url or ""
+        self.web_push = WebPush(
+            Subscriptions(self.store, seal),
+            lambda: load_key(self.settings.data_dir),
+            feed=self.feed,
+            settings=self.assistant.user_settings,
+            contact=cfg.contact or (public if public.startswith("https://") else None),
+            services=cfg.services,
+        )
+
     async def feed_added(self, user_id: int, item: dict[str, Any]) -> None:
         """A new item in the feed: to its person's web app and devices at once, saying how
         loudly to arrive in their mode (now, batch, quiet), with the category's counts; and a
-        high one also as an urgent alert to all their devices and channels."""
+        high one also as an urgent alert to all their devices and channels. A push to their
+        browsers, when it is one, goes in the background (ira.push)."""
         from ira.devices.protocol import MAX_TEXT, MAX_TITLE, Event, clean_line, clean_text
         from ira.feed import plain_text
         from ira.modes import NOW, delivery, feed_delivery
@@ -289,6 +328,8 @@ class Runtime:
         }
         await self.hub.send_to_person(user_id, frame)
         self.hub.tell_listeners(user_id, frame, kind="feed")
+        if self.web_push is not None:
+            self.web_push.feed_item(user_id, item, frame["deliver"])
         if item.get("severity") != "high":
             return
         if delivery(mode, "urgent") != NOW:
@@ -425,7 +466,6 @@ class Runtime:
         """How many live calls are open, in data/live-calls.json, so that a deploy can wait
         for none (ira-restart-when-quiet) instead of cutting someone off."""
         import json
-        import os
 
         path = self.settings.data_dir / LIVE_CALLS_FILE
         if not path.parent.is_dir():  # a server without its data folder (tests): nothing to tell
@@ -841,6 +881,8 @@ class Runtime:
             await self.market.aclose()
         if self.github_feed is not None:
             await self.github_feed.aclose()
+        if self.web_push is not None:
+            await self.web_push.aclose()
         close = getattr(self.telegram_api, "aclose", None)
         if close is not None:
             await close()

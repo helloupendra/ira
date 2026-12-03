@@ -186,3 +186,12 @@ search:
 #     token_env: IRA_GITHUB_TOKEN   # in .env  # pragma: allowlist secret
 #     minutes: 5
 #     repos: []                     # more repositories for CI, as owner/name
+
+# Notifications with the app closed (Web Push; docs/personal-assistant.md): the
+# feed owner's high items, to the browsers they turned notifications on in. On
+# whenever the feed is. The server's key is IRA_VAPID_PRIVATE_KEY in .env
+# (`ira push key` prints one), or data/vapid.key, made on first use.
+# push:
+#   enabled: true
+#   contact: https://ira.example.com  # mailto: or https:, for the push services; public_url by default
+#   services: [push.apple.com, fcm.googleapis.com, push.services.mozilla.com, notify.windows.com]

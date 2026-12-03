@@ -550,6 +550,24 @@ CREATE TABLE IF NOT EXISTS feed_reads (
     PRIMARY KEY (user_id, category, section)
 );
 
+-- Web Push: a browser where a person turned notifications on (docs/personal-assistant.md).
+-- Its endpoint and keys are sealed with the server's key, like a connection's token;
+-- endpoint_hash finds the same browser again (one row per browser, whoever turned it on
+-- last). server_key is the VAPID public key it subscribed with: under another key it can
+-- never work.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL,
+    endpoint_hash TEXT NOT NULL UNIQUE,
+    sealed        BLOB NOT NULL,
+    server_key    TEXT NOT NULL,
+    service       TEXT NOT NULL, -- the push service's host, for the list
+    label         TEXT NOT NULL,
+    created_at    REAL NOT NULL,
+    last_used_at  REAL
+);
+CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id);
+
 CREATE TABLE IF NOT EXISTS pairing_codes (
     code_hash  TEXT PRIMARY KEY,
     user_id    INTEGER NOT NULL REFERENCES users (id),

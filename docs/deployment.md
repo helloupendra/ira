@@ -454,7 +454,9 @@ Put those lines in `/etc/cron.daily/ira-backup` (`chmod 755`, starting with
 `#!/bin/bash`) to run them every night. Copy `/var/backups/ira` off the
 server too: only root and `ira` can read it, so pull it from another machine
 with `rsync --rsync-path='sudo rsync'`. Keep each folder's `ira.yaml`,
-`tools.py` and `.env` with it. The backups hold conversations and customer
+`tools.py` and `.env` with it, and the keys the server made in `data/` when
+`.env` does not hold them: `secret.key` (sealed tokens) and `vapid.key`
+(notifications; without it every browser turns them on again). The backups hold conversations and customer
 details: treat them as confidential.
 
 To restore one business:

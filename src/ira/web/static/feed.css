@@ -51,6 +51,7 @@
 }
 .feed-item[data-severity="warn"] { border-left: 3px solid var(--warn); }
 .feed-item[data-severity="high"] { border-left: 3px solid var(--danger); }
+.feed-item[data-focus] { box-shadow: var(--focus-ring); } /* the item a notification opened */
 .feed-meta {
   display: flex;
   flex-wrap: wrap;

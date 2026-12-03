@@ -57,6 +57,7 @@ as that owner keeps backups. Ira sends nothing to its developer.
 | If you let Ira learn from what you say: the questions she learned to answer without the model, as tokens, with the read-only call that answers each and your latest wording, never what the call returned | the server's database | until you forget them or delete your data |
 | Answers you reported: why, your note, and which answer | the server's database, seen by its owners and admins | until you delete your data |
 | Your feed, for the one account `feed.owner` names: what your own systems sent (a desk's alerts, your GitHub activity), as sent | the server's database, seen by you alone | 30 days (`feed.retention_days`), or until you delete your data |
+| The browsers where you turned notifications on: a name, the push service's host, when turned on and last sent to, and the browser's push address and keys | the server's database; the address and keys sealed with the server's key | until you remove the browser, sign out there, its push service says it is gone, or you delete your data |
 
 Ira never keeps:
 
@@ -105,6 +106,7 @@ each person switches web search on for themselves.
 | Brave Search (web search, if you switched it on) | your search words only | [Brave Search API privacy notice](https://api-dashboard.search.brave.com/privacy-policy) (queries kept up to 90 days for billing, not linked to a person) |
 | News feeds listed by the owner | nothing about you: Ira fetches the feeds and searches them on the server | the feeds' own sites |
 | Telegram, if you paired a chat | the messages of that chat, your device's event notes, and new Drop items if you switched that on | [Telegram privacy policy](https://telegram.org/privacy) |
+| Your browser's push service (Apple for Safari and iPhone, Google for Chrome and Android, Mozilla for Firefox, Microsoft for Edge), if you turned notifications on | a message encrypted for your browser alone, which the service cannot read; it sees when it was sent and how large it is, and the server's address as its contact | [Apple](https://www.apple.com/legal/privacy/), [Google](https://policies.google.com/privacy), [Mozilla](https://www.mozilla.org/privacy/firefox/), [Microsoft](https://privacy.microsoft.com/privacystatement) |
 
 With the demo provider and no keys, nothing leaves your computer at all.
 The providers above were chosen because their business terms say they do
@@ -122,6 +124,9 @@ not train on what you send. Check their pages yourself: terms change.
   "yes" or your PIN. A page, an email or a device's output can never start
   one on its own.
 - **Remove a device** on **Your devices**: its key stops working at once.
+- **Notifications** with the app closed are off until you turn them on in a
+  browser (**Your devices → Notifications**); **Remove** or signing out there
+  turns them off.
 - **Export my data** (**Your data** in the menu): a file with your
   conversations, devices, events, settings and "What Ira did".
 - **Delete my data**: removes your conversations, devices, events, "What Ira

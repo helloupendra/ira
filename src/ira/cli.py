@@ -14,6 +14,7 @@ ira demo seed                     create demo data for the configured tools
 ira eval language [--spoken]      measure Hindi, English and Hinglish understanding
 ira eval devices [--out card.md]  score reaching each device with the right tool, from any device
 ira drop login | send | list | get | rm   your Drop, from any computer (see ira.dropcli)
+ira push key                      a new Web Push key, as a line for .env
 """
 
 from __future__ import annotations
@@ -504,6 +505,18 @@ def cmd_eval_live(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_push_key(args: argparse.Namespace) -> int:
+    """A new Web Push (VAPID) key as a line for .env. Without one, the server makes
+    data/vapid.key on first use; either way, a new key means every browser turns
+    notifications on again."""
+    from ira.webpush import ENV, VapidKey
+
+    key = VapidKey.generate()
+    print(f"{ENV}={key.private_text()}")
+    print(f"# its public key, which browsers subscribe with: {key.public_key}", file=sys.stderr)
+    return 0
+
+
 def cmd_version(args: argparse.Namespace) -> int:
     print(f"ira {__version__}")
     return 0
@@ -674,6 +687,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     drop = sub.add_parser("drop", help="your Drop: send to and fetch from your devices")
     dropcli.add_commands(drop.add_subparsers(dest="drop_command", required=True), add)
+
+    push = sub.add_parser("push", help="notifications with the app closed (Web Push)")
+    push_commands = push.add_subparsers(dest="push_command", required=True)
+    add(
+        "key",
+        cmd_push_key,
+        "print a new server key for .env (IRA_VAPID_PRIVATE_KEY)",
+        push_commands,
+    )
 
     add("version", cmd_version, "print the version")
     return parser

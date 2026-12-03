@@ -167,10 +167,12 @@ const IraPersonal = (() => {
   // --- devices ----------------------------------------------------------------------
 
   async function renderDevices(body) {
-    const [devices, downloads, skills] = await Promise.all([
+    const [devices, downloads, skills, notifications] = await Promise.all([
       call("/v1/me/devices"),
       call("/v1/downloads").catch(() => []),
       call("/v1/me/skills").catch(() => []),
+      // Notifications with the app closed: the feed's owner only (null for everyone else).
+      typeof IraPush !== "undefined" ? IraPush.card().catch((problem) => el("p", { className: "error", role: "alert", text: problem.message })) : null,
     ]);
     const list = el("ul", { className: "cards", "aria-label": "Your devices" });
     if (!devices.length) {
@@ -178,6 +180,7 @@ const IraPersonal = (() => {
     }
     for (const device of devices) list.append(deviceCard(device, body));
     body.replaceChildren(
+      ...(notifications ? [notifications] : []),
       el("p", { className: "muted", text: "A device works for you alone. Ira uses only the skills you switch on, and only when you ask." }),
       list,
       addDeviceForm(body, downloads, skills),
@@ -2377,11 +2380,19 @@ const IraPersonal = (() => {
   $("#panel").addEventListener("close", () => clearInterval(pairingTimer));
   $("#drop-open").addEventListener("click", () => open("drop"));
 
-  // A link such as /#panel=assistant (from Ira for Mac) opens that page once signed in.
+  // A link such as /#panel=assistant (from Ira for Mac) opens that page once signed in. A
+  // notification's link, /#panel=feed&category=Market&item=42, opens the feed at that item
+  // once the feed is known.
   function openFromLink() {
-    const name = new URLSearchParams(location.hash.slice(1)).get("panel");
-    if (!name || !PANELS[name]) return;
+    const link = new URLSearchParams(location.hash.slice(1));
+    const name = link.get("panel");
+    if (!name || !Object.hasOwn(PANELS, name)) return;
     history.replaceState(null, "", location.pathname + location.search);
+    if (name === "feed" && typeof IraFeed !== "undefined") {
+      if (link.get("category")) IraFeed.goTo(link.get("category"), Number(link.get("item")) || null);
+      IraFeed.ready().then(() => open("feed"));
+      return;
+    }
     open(name);
   }
 
@@ -2401,5 +2412,5 @@ const IraPersonal = (() => {
 
   if (state.info) entered(); // app.js may have entered the chat already
 
-  return { entered, left, open, answered };
+  return { entered, left, open, answered, openLink: openFromLink };
 })();

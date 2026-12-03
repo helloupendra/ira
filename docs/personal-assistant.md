@@ -191,8 +191,10 @@ curl https://ira.example.com/v1/feed/ingest \
   kept twice), `401` is a wrong key, `413` too large, `422` a bad field, `429`
   more than `per_minute` (240) a minute, with `Retry-After`.
 - A `high` item is also an urgent alert, which breaks through every mode: on
-  your phone and PC, in the open app and in your Telegram chat when Telegram is
-  on. It stays counted until you answer it (**Theek hai**); reading it is not
+  your phone and PC, in the open app, in your Telegram chat when Telegram is
+  on, and as a notification in the browsers where you turned them on
+  ([below](#notifications-with-the-app-closed)), even with Ira closed. It
+  stays counted until you answer it (**Theek hai**); reading it is not
   enough. Other items arrive as your mode says: Market items at once in Market
   mode, batched in Kaam, only counted in Sukoon; GitHub items at once in Kaam.
 - What you have read is kept on the server: read a category on one device and
@@ -210,6 +212,67 @@ curl https://ira.example.com/v1/feed/ingest \
   your conversation sees a placeholder.
 - Items older than `retention_days` are deleted every hour. **Export my data**
   includes them; **Delete my data** deletes them.
+
+### Notifications with the app closed
+
+The web app can wake your phone or computer when a `high` item comes, even
+with Ira closed: a desk that failed its morning check, a pager. It uses the
+browsers' own Web Push, so it works in Safari, Chrome, Firefox and Edge, and
+on an iPhone or iPad in the Ira web app on the Home Screen (iOS 16.4 or
+later; [the steps](clients/iphone.md#notifications)).
+
+1. Open **Your devices** in the menu. **Notifications** is at the top (for the
+   feed's owner only).
+2. Tap **Turn on notifications**, then **Allow** when the browser asks.
+3. Tap **Send a test**: a notification should arrive within seconds.
+
+Turn it on in each browser you want alerts in; each is listed under
+Notifications, with when it was turned on and last sent to, and **Remove**.
+
+- **What comes.** Every `high` item, in every mode, as it arrives. Switch on
+  **Warn items too** to get `warn` items as well, but only when your mode
+  shows them at once: Market items in Market mode, GitHub items in Kaam.
+  Nothing that your mode batches or keeps quiet, and never an `info` item.
+- **What it says.** The item's first line (80 characters at most), and
+  `High · Market · Pager`: never the rest of the text. Tap it and Ira opens
+  at that item in its category.
+- **Not twice.** An item you answered (**Theek hai**) on another device
+  before the push went is not pushed; nor is a `warn` item you already read.
+  Opening a category, or answering an item, clears its notifications on that
+  device. A sender's retry with the same `id` is the same item, and is not
+  pushed again.
+- **Never in the way.** The push goes after the sender has its `202`, so a
+  slow or failing push service never delays the feed. A failure is logged
+  (the push service's name, never the browser's address) and not retried. A
+  browser its push service calls gone (`404`, `410`) is forgotten.
+- **Signing out** turns notifications off in that browser.
+
+On the server it needs nothing more than the feed: it is on whenever
+`feed.owner` is set. Its key signs every push (VAPID), and browsers subscribe
+with its public half:
+
+```yaml
+push:
+  enabled: true                  # false: no notifications, and the routes answer 404
+  contact: https://ira.example.com   # who push services may contact; public_url by default
+```
+
+- **The key** is `IRA_VAPID_PRIVATE_KEY` in `.env` (`ira push key` prints a
+  new one), or else `vapid.key` in the data folder, made on first use and
+  readable only by the server's user. Keep it with your backups: with a new
+  key every browser has to turn notifications on again (the server forgets
+  the subscriptions made for the old one by itself).
+- **The contact** (`push.contact`, a `mailto:` or `https://` address) is how a
+  push service can reach whoever runs the server. Unset, it is `public_url`
+  when that is `https://`. Apple's service needs one.
+- **The push services** Ira sends to are Apple's, Google's, Mozilla's and
+  Microsoft's (`push.services` lists their hosts). A browser whose address is
+  elsewhere is refused, so a stored subscription can never point the server
+  at anything else.
+- **What the push services see.** The message is encrypted for that browser
+  alone (RFC 8291): its push service sees only when it came and how large it
+  is. A subscription's address and keys are sealed in the database with the
+  server's key, as a connection's token is.
 
 ### Your GitHub activity
 

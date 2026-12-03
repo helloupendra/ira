@@ -301,6 +301,25 @@ const shown = (root) => root.all((n) => n.classList.contains("feed-item")).map((
     assert.deepStrictEqual(shown(root2), ["9", "2", "1"]);
     assert.deepStrictEqual(plain(s.sent[2].json), { category: "Market", upto_id: 9 });
   }
+
+  // A notification's link (/#panel=feed&category=GitHub&item=3): once the feed is known, it
+  // opens on that category with that item marked.
+  {
+    const ci = { id: 3, category: "GitHub", section: "CI", text: "<b>app</b>: CI failed", severity: "high", at: 5, received_at: 5 };
+    const n = world({ items: [...ITEMS, ci] });
+    n.feed.entered();
+    n.feed.goTo("GitHub", 3);
+    await n.feed.ready();
+    assert.ok(n.feed.available());
+    const page = n.doc.createElement("div");
+    n.doc.body.append(page);
+    await n.feed.render(page);
+    await n.settle();
+    const root3 = page.children[0];
+    assert.deepStrictEqual(tabs(root3, "feed-categories").map((t) => [t.name, t.selected]), [["Market", false], ["GitHub", true]]);
+    const marked = root3.all((node) => node.dataset && "focus" in node.dataset);
+    assert.deepStrictEqual(marked.map((li) => li.dataset.id), ["3"]);
+  }
   console.log("feed scenarios: ok");
 })().catch((error) => {
   console.error(error);

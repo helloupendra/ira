@@ -40,6 +40,7 @@ from ira.channels import (
     market,
     me,
     my_tokens,
+    push,
     reports,
 )
 from ira.channels.account import claim_setup
@@ -779,6 +780,7 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
     app.include_router(drop.router)
     app.include_router(market.router)
     app.include_router(feed.router)
+    app.include_router(push.router)
     devices.mask_tokens_in_logs()
 
     @app.get("/pair", include_in_schema=False)

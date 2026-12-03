@@ -41,6 +41,10 @@ runs it after the owner confirms with a PIN.
   your files, reads the window in front of you and your browser tabs, and
   searches the web and the news, for you alone, when you ask. See [Your own
   Ira](personal-assistant.md).
+- **Alerts with the app closed.** An urgent item from your own systems (a
+  trading desk's morning alert) wakes your phone through standard Web Push,
+  on an iPhone too, from the Home Screen app. See [Notifications with the app
+  closed](personal-assistant.md#notifications-with-the-app-closed).
 
 ## Try it
 

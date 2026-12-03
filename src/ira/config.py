@@ -338,6 +338,42 @@ class PersonalFeedConfig(_Strict):
         return (value or "").strip() or None
 
 
+def _push_services() -> list[str]:
+    from ira.webpush import PUSH_SERVICES
+
+    return list(PUSH_SERVICES)
+
+
+class PushConfig(_Strict):
+    """Notifications for a closed app (Web Push), for the feed's owner. On whenever the feed
+    is; the server's key is IRA_VAPID_PRIVATE_KEY, or data/vapid.key made on first use."""
+
+    enabled: bool = True
+    # The VAPID contact a push service may write to about this server ("sub"): mailto: or
+    # https:. Unset, it is the public_url when that is https. Apple's service needs one.
+    contact: str | None = None
+    # The push services' hosts Ira sends to (a subdomain counts too). The default covers
+    # Safari, Chrome and Android, Firefox and Edge.
+    services: list[str] = Field(default_factory=_push_services, min_length=1)
+
+    @field_validator("contact")
+    @classmethod
+    def _check_contact(cls, value: str | None) -> str | None:
+        value = (value or "").strip() or None
+        if value is not None and not re.match(r"^(mailto:\S+@\S+|https://\S+)$", value):
+            raise ValueError("contact is a mailto: or an https:// address")
+        return value
+
+    @field_validator("services")
+    @classmethod
+    def _check_services(cls, value: list[str]) -> list[str]:
+        hosts = [v.strip().lower().rstrip(".") for v in value]
+        for host in hosts:
+            if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", host):
+                raise ValueError(f"{host!r} is not a host name")
+        return hosts
+
+
 class Settings(_Strict):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     data_dir: Path = Path("data")
@@ -349,6 +385,7 @@ class Settings(_Strict):
     search: SearchConfig = Field(default_factory=SearchConfig)
     market: MarketConfig = Field(default_factory=MarketConfig)
     feed: PersonalFeedConfig = Field(default_factory=PersonalFeedConfig)
+    push: PushConfig = Field(default_factory=PushConfig)
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
     drop: DropConfig = Field(default_factory=DropConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)

@@ -433,6 +433,8 @@ $("#logout").addEventListener("click", async () => {
   if (state.answering) state.answering.abort();
   if (typeof IraPersonal !== "undefined") IraPersonal.left();
   if (typeof IraLive !== "undefined") IraLive.stop();
+  // While still signed in: this browser stops getting the alerts of whoever signs out.
+  if (typeof IraPush !== "undefined") await IraPush.signOut();
   try {
     await api("/v1/auth/logout", { method: "POST" });
   } catch {

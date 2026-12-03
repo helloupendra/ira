@@ -1828,3 +1828,65 @@ class FeedCounts(BaseModel):
     high: int
     urgent: FeedUrgent | None
     sections: dict[str, FeedCountsEntry]
+
+
+# Web Push: notifications for a closed app (the feed's owner).
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(
+        min_length=1, max_length=200, description="The browser's P-256 public key, URL-safe base64."
+    )
+    auth: str = Field(
+        min_length=1, max_length=100, description="Its 16-byte secret, URL-safe base64."
+    )
+
+
+class PushSubscribe(BaseModel):
+    """What PushSubscription.toJSON() gives, and a name for the browser. Fields it does not
+    know (expirationTime) are ignored."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    endpoint: str = Field(
+        min_length=1,
+        max_length=2048,
+        description="Its push service's address for this browser: https, at a known service.",
+    )
+    keys: PushKeys
+    label: str | None = Field(
+        default=None,
+        max_length=80,
+        description="What to call this browser; from its User-Agent when left out.",
+    )
+
+
+class PushSubscriptionView(BaseModel):
+    id: int
+    label: str = Field(description="What this browser is called, such as iPhone (Home Screen).")
+    service: str = Field(description="Its push service's host, such as web.push.apple.com.")
+    created_at: float = Field(description="When notifications were turned on, Unix seconds.")
+    last_used_at: float | None = Field(
+        description="When a push last reached its push service, Unix seconds."
+    )
+
+
+class PushState(BaseModel):
+    public_key: str = Field(
+        description="The server's VAPID public key: applicationServerKey for "
+        "PushManager.subscribe(), URL-safe base64."
+    )
+    warn: bool = Field(description="Warn items are pushed too, not only high ones.")
+    subscriptions: list[PushSubscriptionView] = Field(
+        description="The browsers with notifications on, oldest first."
+    )
+
+
+class PushChange(BaseModel):
+    warn: bool = Field(description="Push warn items too (in the mode that keeps their category).")
+
+
+class PushTestResult(BaseModel):
+    sent: int = Field(description="Browsers whose push service took it.")
+    removed: int = Field(description="Browsers gone at their push service (404, 410): forgotten.")
+    failed: int = Field(description="Browsers it did not reach; the server's log says why.")

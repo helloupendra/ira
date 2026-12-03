@@ -485,6 +485,27 @@ class Feed:
         )
         return _item(row) if row is not None else None
 
+    def still_new(self, user_id: int, item_id: int) -> bool:
+        """Whether an item still waits for the person, by the marks kept here: a high one
+        until it is answered (reading is not enough), any other until its category or its
+        section is read past it. False for an item that is not theirs or is gone."""
+        row = self.store.one(
+            "SELECT i.severity, i.acked_at, "
+            "MAX(COALESCE(rc.upto_id, 0), COALESCE(rs.upto_id, 0)) AS upto "
+            "FROM feed_items i "
+            "LEFT JOIN feed_reads rc ON rc.user_id = i.user_id AND rc.category = i.category "
+            "AND rc.section = '' "
+            "LEFT JOIN feed_reads rs ON rs.user_id = i.user_id AND rs.category = i.category "
+            "AND rs.section = i.section "
+            "WHERE i.id = ? AND i.user_id = ?",
+            (item_id, user_id),
+        )
+        if row is None:
+            return False
+        if row["severity"] == "high":
+            return row["acked_at"] is None
+        return item_id > row["upto"]
+
     def clean(self, now: float | None = None) -> int:
         return clean(self.store, self.keep_days, self.clock() if now is None else now)
 
