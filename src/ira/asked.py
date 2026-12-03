@@ -109,6 +109,8 @@ class AskedFor:
 
     async def _ask(self, actions: dict[str, str], rule: str) -> set[str] | None:
         """The names the answer says, or None when there is no answer to go by."""
+        if not any(words.strip() for words in self.said):
+            return set()  # they said nothing (a message someone else wrote): it asks for nothing
         listed = "\n".join(f"- {name}: {_short(text)}" for name, text in sorted(actions.items()))
         said = "\n".join(f"- {words}" for words in self.said)
         messages = [

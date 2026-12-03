@@ -177,6 +177,32 @@ def chat_name(chat: dict[str, Any]) -> str | None:
     return (full or (f"@{username}" if username else ""))[:100] or None
 
 
+def forwarded_from(message: dict[str, Any]) -> str | None:
+    """Who wrote a forwarded message, as Telegram tells it; None when the person wrote it.
+    A forwarded message is someone else's words: Ira reads it as data, never as a request."""
+    origin = message.get("forward_origin")
+    if isinstance(origin, dict):
+        kind = origin.get("type")
+        if kind == "user":
+            return chat_name(origin.get("sender_user") or {}) or "a Telegram user"
+        if kind == "hidden_user":
+            return str(origin.get("sender_user_name") or "") or "a Telegram user"
+        if kind in ("chat", "channel"):
+            where = origin.get("sender_chat") or origin.get("chat") or {}
+            return str(where.get("title") or "") or "a Telegram chat"
+        return "someone"
+    # The Bot API's older fields, still sent by some clients.
+    if isinstance(message.get("forward_from"), dict):
+        return chat_name(message["forward_from"]) or "a Telegram user"
+    if isinstance(message.get("forward_from_chat"), dict):
+        return str(message["forward_from_chat"].get("title") or "") or "a Telegram chat"
+    if message.get("forward_sender_name"):
+        return str(message["forward_sender_name"])
+    if message.get("forward_date") or message.get("is_automatic_forward"):
+        return "someone"
+    return None
+
+
 def redeem_pairing_code(
     store: Store, code: str, chat_id: int, name: str | None = None
 ) -> int | None:
@@ -358,8 +384,10 @@ class TelegramBot:
         chat_id = int(chat["id"])
         message_id = int(message.get("message_id", 0))
         text = (message.get("text") or "").strip()
+        # Someone else's words, passed on: never a pairing code, a PIN, a command or a yes.
+        origin = forwarded_from(message)
 
-        if text.startswith("/pair"):
+        if text.startswith("/pair") and origin is None:
             await self._delete(chat_id, message_id)
             user_id = redeem_pairing_code(self.runtime.store, text[5:], chat_id, chat_name(chat))
             await self._send(
@@ -382,7 +410,7 @@ class TelegramBot:
             )
         conversation_id = f"telegram:{chat_id}"
 
-        if text and looks_like_pin(text):
+        if text and looks_like_pin(text) and origin is None:
             # Delete first: the PIN must not sit in the chat history, whatever happens next.
             await self._delete(chat_id, message_id)
             # Its digits only: "4321." or "4 3 2 1" is the PIN, never a wrong one.
@@ -394,7 +422,7 @@ class TelegramBot:
             await self._drop_file(principal, chat_id, message, caption.strip())
             return
 
-        if text.startswith("/"):
+        if text.startswith("/") and origin is None:
             await self._command(principal, chat_id, conversation_id, text)
             return
 
@@ -428,6 +456,7 @@ class TelegramBot:
             actor=principal.actor,
             user_id=principal.user.id,
             can_approve=principal.can("actions"),
+            forwarded_from=origin,
         )
         body = f'Heard: "{text}"\n\n{reply.text}' if heard else reply.text
         await self._send(chat_id, body or "(no answer)")
