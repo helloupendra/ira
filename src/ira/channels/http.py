@@ -52,7 +52,7 @@ from ira.channels.deps import (
     session_body,
     set_session_cookie,
 )
-from ira.channels.limits import limit_body
+from ira.channels.limits import BodyLimit, limit_body
 from ira.channels.paging import HAS_MORE_HEADER, page
 from ira.channels.schemas import (
     CONVERSATION_ID,
@@ -727,6 +727,8 @@ def create_app(runtime: Runtime, *, start_channels: bool = True) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.runtime = runtime
+    # Inside the headers below, so a refused body still gets them.
+    app.add_middleware(BodyLimit)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
