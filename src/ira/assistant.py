@@ -785,7 +785,13 @@ class Assistant:
                     async for event in answer:
                         yield event
                 return
-            fast = await self._fast_answer(text, conversation_id, channel, actor, user_id)
+            # Someone else's message, passed on, is for the model to read as data: never a
+            # question the fast path answers for the person, nor one it learns a route from.
+            fast = (
+                await self._fast_answer(text, conversation_id, channel, actor, user_id)
+                if forwarded_from is None
+                else None
+            )
             if fast is not None:
                 for event in self._fast_reply(fast, text, conversation_id, user_id):
                     yield event
@@ -1512,7 +1518,16 @@ class Assistant:
                 if message.role == "assistant":
                     message.private = True
         ids = self.conversations.append(conversation_id, history[start:])
-        if text is not None and not confirmed and said_in == "later" and len(runs) == 1:
+        # Learned only from the person's own question, answered with nothing others wrote before
+        # the model: a forwarded message, or one read earlier, may have chosen the call.
+        if (
+            text is not None
+            and not confirmed
+            and not others
+            and not read_before
+            and said_in == "later"
+            and len(runs) == 1
+        ):
             self._learn_route(user_id, asked, runs[0], ids[-1], personal)
         if self.after_turn is not None and user_id is not None and text is not None:
             task = asyncio.create_task(self.after_turn(user_id, text))
@@ -1549,7 +1564,8 @@ class Assistant:
             own = self.personal_tools(user_id) if self.personal_tools is not None else []
             personal = {t.name: t for t in own}
         for extra in personal.values():
-            if extra.tier == 0 and extra.source == "ira" and extra.name not in self.registry:
+            ira_reads = extra.tier == 0 and extra.source == "ira" and not taints(extra)
+            if ira_reads and extra.name not in self.registry:
                 names = frozenset(extra.parameters.get("properties") or {})
                 out[extra.name] = (Offered(extra.name, names), extra)
         return out
@@ -1580,6 +1596,10 @@ class Assistant:
         if not run.ok:
             if run.outcome != "refused":  # refused for its rate, not for what it is
                 fast.failed(user_id, plan, run.content)
+            return None
+        if run.untrusted or run.pending is not None:
+            # Only reads of her own data are on offer, so this does not happen; were it to, others'
+            # words or a card go to the model, whose turn records and gates them as always.
             return None
         prefs = self.user_settings.get(user_id)
         made = render(
