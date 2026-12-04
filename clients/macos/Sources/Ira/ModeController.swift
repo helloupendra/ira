@@ -133,6 +133,10 @@ final class ModeController: NSObject {
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.cameBack(force: true) }
         })
+        // A display added, removed or rearranged: the island moves to the new top right.
+        observers.append(center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refitIsland() }
+        })
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             let consumed = MainActor.assumeIsolated { self.key(event) }
@@ -423,7 +427,10 @@ final class ModeController: NSObject {
             words: windowModel,
             resized: { [weak self] size in self?.fitIsland(size) })
         let host = NSHostingView(rootView: root)
-        host.sizingOptions = []
+        // The island's own size, so `fittingSize` is the real one. With no sizing options it is
+        // always zero, and the panel stayed at its first frame: 560 by 160 at the screen's bottom
+        // left, the cards cut. The panel's frame is still set only by `fitIsland`.
+        host.sizingOptions = [.intrinsicContentSize]
         panel.contentView = host
         islandHost = host
         islandPanel = panel
@@ -433,8 +440,15 @@ final class ModeController: NSObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.islandDrawn() }
         })
-        fitIsland(host.fittingSize)
+        refitIsland()
         return panel
+    }
+
+    /// The island measured as it is laid out now, and placed.
+    private func refitIsland() {
+        guard let host = islandHost else { return }
+        host.layoutSubtreeIfNeeded()
+        fitIsland(host.fittingSize)
     }
 
     /// The island's top right just under the menu bar, near Ira's icon in it.
@@ -493,16 +507,13 @@ final class ModeController: NSObject {
         deck.islandShown = on
         if on {
             let panel = makeIsland()
-            if let host = islandHost { fitIsland(host.fittingSize) }
+            refitIsland()
             if !panel.isVisible { panel.alphaValue = 0 }
             panel.orderFrontRegardless()
             fade(panel, to: 1, animated: animated)
             // Measured again once SwiftUI has laid out what made the island show (an urgent alert is
             // taller than the island was): the first measure can be a layout behind.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let host = self.islandHost else { return }
-                self.fitIsland(host.fittingSize)
-            }
+            DispatchQueue.main.async { [weak self] in self?.refitIsland() }
         } else if let panel = islandPanel, panel.isVisible {
             fade(panel, to: 0, animated: animated) { [weak self] in
                 guard let self, !self.islandShown, self.stage.change == nil else { return }
@@ -539,7 +550,7 @@ final class ModeController: NSObject {
         // The new look, on screen unseen, so its place is known.
         if to == .sukoon {
             let panel = makeIsland()
-            if let host = islandHost { fitIsland(host.fittingSize) }
+            refitIsland()
             if !panel.isVisible { panel.alphaValue = 0 }
             panel.orderFrontRegardless()
             islandShown = true
