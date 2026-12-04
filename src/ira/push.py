@@ -10,7 +10,9 @@ Today they carry the feed, so only the feed's owner has any (docs/personal-assis
   longer waits for the person when the push goes (a high item answered with "Theek hai",
   any other read): ``Feed.still_new``.
 * **What it says.** The item's title, cut short, with its category and section, and where
-  to open it. Never its body, which can hold what should not sit on a lock screen.
+  to open it. Never its body, which can hold what should not sit on a lock screen. Nothing
+  the model wrote or a tool read ever reaches a push: one is made only from a feed item as
+  its sender posted it, or from the fixed test text, and no tool can send one.
 * **Failures** are logged, never retried and never raised to the sender. A subscription the
   push service calls gone (404, 410) is removed.
 

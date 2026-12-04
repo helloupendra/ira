@@ -394,6 +394,24 @@ def test_a_browser_is_kept_sealed_and_can_be_turned_off(monkeypatch, tmp_path):
         assert secret.encode() not in stored  # sealed: the database alone reaches nobody
 
 
+def test_the_largest_subscription_fits_the_servers_body_limit(monkeypatch, tmp_path):
+    from ira.channels.limits import MAX_BODY_BYTES, TOO_LARGE
+
+    runtime, owner, _, _ = push_runtime(monkeypatch, tmp_path)
+    longest = Browser.make(APPLE + "/" + "x" * (webpush.MAX_ENDPOINT - len(APPLE) - 1))
+    assert len(longest.endpoint) == webpush.MAX_ENDPOINT
+    with TestClient(create_app(runtime, start_channels=False)) as client:
+        me = login(runtime, owner)
+        added = subscribe(client, me, longest, label="L" * 80)  # a few kilobytes at most
+        assert added.status_code == 201 and added.json()["label"] == "L" * 40
+        flood = client.post(
+            "/v1/me/push/subscriptions",
+            content=b'{"endpoint": "' + b"x" * MAX_BODY_BYTES + b'"}',
+            headers={**me, "Content-Type": "application/json"},
+        )
+        assert flood.status_code == 413 and flood.json() == {"detail": TOO_LARGE}
+
+
 def test_a_browser_is_one_persons_and_each_sees_only_their_own(monkeypatch, tmp_path):
     runtime, owner, other, _ = push_runtime(monkeypatch, tmp_path)
     subscriptions = runtime.web_push.subscriptions
