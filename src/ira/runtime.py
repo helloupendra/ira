@@ -404,6 +404,40 @@ class Runtime:
         settings = self.assistant.user_settings
         return [quote_tool(lambda: self.market, lambda at: now_for(settings.get(user_id), at))]
 
+    def server_info_tools(self, user_id: int) -> list[PersonalTool]:
+        """``server_info``, for this server's owners when ira.yaml switches it on: its health and
+        a summary of its setup, read now from what its own user can read (ira.serverinfo)."""
+        if not self.settings.server_info.enabled:
+            return []
+        user = self.accounts.get_user(user_id)
+        if user is None or user.role != "owner":
+            return []
+        from ira.serverinfo import ServerInfo
+
+        settings, prefs = self.settings, self.assistant.user_settings
+
+        async def read(arguments: dict[str, Any]) -> Any:
+            zone = now_for(prefs.get(user_id), time.time()).tzinfo
+            return await asyncio.to_thread(ServerInfo(settings, zone=zone).collect)
+
+        return [
+            PersonalTool(
+                name="server_info",
+                description="This Ira server's own health and setup, read now: OS and kernel, "
+                "CPU, memory and swap, disk, uptime and load, the state of Ira's services, "
+                "cloudflared and fail2ban, listening ports, Ira's version, commit and Python, "
+                "when Ira last restarted, pending security updates, the newest backups, and a "
+                "summary of its configuration (never a key). Asked about the servers, both "
+                "servers or their configuration, also call desk_server_info when you have it, "
+                "and report both, naming each server.",
+                parameters={"type": "object", "properties": {}},
+                tier=0,
+                source="ira",
+                label="Ira server",
+                run=read,
+            )
+        ]
+
     def market_symbols(self) -> list[str]:
         """What the market feed last had prices for, by key: the symbols a question may name."""
         symbols = getattr(self.market, "symbols", None)
@@ -438,6 +472,7 @@ class Runtime:
         tools += self.mode_tools(user_id)
         tools += self.market_tools(user_id)
         tools += self.feed_tools(user_id)
+        tools += self.server_info_tools(user_id)
         if self.learning is not None and self.learner is not None:
             tools += reminder_tools(self.learning, user_id, self.learner.zone(user_id))
             tools += people_tools(self.learning.data, user_id)

@@ -73,6 +73,13 @@ specialists:
   follow_minutes: 30              # a follow-up stays with the same specialist this long
   tools: {}                       # more tools a job may call, e.g. {market: [shop_prices]}
 
+# server_info: this server's health and a summary of its setup, for its owners. Local reads
+# as the server's own user only (never sudo), and never a secret (docs/specialists.md).
+server_info:
+  enabled: false
+  units: ["ira@*", "cloudflared*", "fail2ban*"]
+  backups: []                     # folders whose newest file's time it reports
+
 # Each person's connections (pip install "ira-assistant[connectors]").
 # connectors:
 #   google:                      # Gmail and Calendar, read-only; see docs/connectors.md

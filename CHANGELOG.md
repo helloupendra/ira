@@ -14,7 +14,7 @@
 - A new password, or signing out every other session, also unpairs the person's
   Telegram chats.
 
-### Specialists
+### Specialists and the servers
 
 - **Specialists** (`specialists:` in ira.yaml, off by default): each message is answered by
   one of Ira's jobs, the market analyst, the desk and servers watcher, news, personal, GitHub
@@ -23,6 +23,11 @@
   the `fast` tier is asked only when the words are unsure. The tiers, the PIN, read-then-act,
   untrusted text, the reply language and the modes are unchanged; off is byte for byte the
   turn as before. The `done` event says who answered (`specialist`).
+- **`server_info`** (`server_info:` in ira.yaml, owners only): the Ira server's OS, CPU,
+  memory, disk, uptime and load, its services, listening ports, Ira's version and commit,
+  pending security updates, the newest backups and a summary of its setup, from local reads
+  as Ira's own user; never a key, never sudo. With OpenFNO's `desk_server_info`, "both
+  servers" gets both.
 
 ### Your own Ira: devices, the Mac and search
 

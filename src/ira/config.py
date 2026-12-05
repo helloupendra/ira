@@ -392,6 +392,25 @@ class SpecialistsConfig(_Strict):
     tools: dict[SpecialistName, list[str]] = Field(default_factory=dict)
 
 
+class ServerInfoConfig(_Strict):
+    """The server_info tool: this server's health and a summary of its setup, for its owners.
+    It reads only what the server's own user may read, and never a secret."""
+
+    enabled: bool = False
+    # systemd units whose state it reports, as names or patterns.
+    units: list[str] = Field(default_factory=lambda: ["ira@*", "cloudflared*", "fail2ban*"])
+    # Folders whose newest files' times it reports, such as where backups land.
+    backups: list[Path] = Field(default_factory=list, max_length=10)
+
+    @field_validator("units")
+    @classmethod
+    def _check_units(cls, value: list[str]) -> list[str]:
+        for unit in value:
+            if not re.fullmatch(r"[A-Za-z0-9@_.:*-]{1,100}", unit):
+                raise ValueError(f"{unit!r} is not a systemd unit name or pattern")
+        return value
+
+
 class Settings(_Strict):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     data_dir: Path = Path("data")
@@ -408,6 +427,7 @@ class Settings(_Strict):
     drop: DropConfig = Field(default_factory=DropConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)
     specialists: SpecialistsConfig = Field(default_factory=SpecialistsConfig)
+    server_info: ServerInfoConfig = Field(default_factory=ServerInfoConfig)
     config_dir: Path = Field(default_factory=Path.cwd, exclude=True)
 
     @field_validator("tools")
@@ -486,6 +506,10 @@ def load_settings(path: str | Path | None = None) -> Settings:
         raise ConfigError(f"invalid config {config_path or '(defaults)'}:\n{exc}") from None
     if not settings.data_dir.is_absolute():
         settings.data_dir = config_dir / settings.data_dir
+    settings.server_info.backups = [
+        folder if folder.is_absolute() else config_dir / folder
+        for folder in settings.server_info.backups
+    ]
     if os.environ.get(PUBLIC_URL_ENV):
         try:
             public_url = check_public_url(os.environ[PUBLIC_URL_ENV])

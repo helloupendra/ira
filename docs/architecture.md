@@ -41,6 +41,7 @@ src/ira/
   web/admin/       the admin console's build (committed; source in admin/ at the repo root)
   assistant.py     the conversation loop: tiers, yes-confirmations, untrusted results
   specialists.py   one voice, several jobs: routing a turn to a job's prompt and tools
+  serverinfo.py    server_info: the server's health and setup, from its own user's reads
   search.py        web_search (Brave) and news_search (RSS), per person
   feed.py          your feed: one account's items by category and section; feed_read
   feedgithub.py    the feed owner's GitHub activity and Actions runs, read every few minutes

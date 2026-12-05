@@ -98,3 +98,43 @@ With `enabled: false`, or without the block, nothing of this runs: the
 requests to the model, the tools offered and the events are byte for byte what
 they were. `tier` names a tier under `models.tiers`; one that is not there is
 logged at start and the words alone choose.
+
+## The servers: `server_info` and `desk_server_info`
+
+"Server ka haal batao" or "show me both servers' config" gets both servers'
+details from the desk and servers watcher (or from General, with specialists
+off): `server_info` for the Ira server, and OpenFNO's `desk_server_info` for
+the trading desk's server, when the desk's tools are loaded.
+
+`server_info` reads the Ira server itself, as the user Ira runs as:
+
+- OS and kernel; CPU, memory, swap and disk; uptime and load (from `/proc`);
+- the state of `ira@*`, `cloudflared` and `fail2ban` units, and since when
+  (`systemctl`, as Ira's own user);
+- listening TCP ports, as numbers and process names only, never addresses;
+  another user's process stays unnamed;
+- Ira's version, the git commit it was installed from (the package's
+  `direct_url.json`), Python, and when Ira last restarted;
+- pending security updates and whether a reboot is needed, from what Ubuntu's
+  update notifier wrote for every user;
+- the newest file in each backup folder you name;
+- a summary of `ira.yaml`: the model tiers by name, which channels are on,
+  whether a feed owner is set, the specialists switch.
+
+It never returns an environment value, a key, a token, a PIN, what `.env`
+holds, nor even which variable holds a key; a command it runs gets a plain
+environment of its own. It never uses sudo: whatever it cannot read says "not
+readable as the ira user", and the rest still comes back. It is offered to
+the server's **owners** only, and only when switched on:
+
+```yaml
+server_info:
+  enabled: true
+  units: ["ira@*", "cloudflared*", "fail2ban*"]   # systemd units, by name or pattern
+  backups: [/var/backups/ira]                       # folders whose newest file it reports
+```
+
+`desk_server_info` lives with the other desk tools in OpenFNO's
+`integrations/ira/openfno_desk.py` and reads the desk's read-only data
+gateway with the data token Ira already has. What it returns is wrapped as
+untrusted text, like the desk's other answers.
