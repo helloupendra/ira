@@ -929,6 +929,11 @@ function explain(li, how) {
   const model = document.createElement("li");
   model.textContent = how.model ? `Answered by the model ${how.model}.` : "No model answered.";
   list.append(model);
+  if (how.specialist) {
+    const job = document.createElement("li");
+    job.textContent = `Answered by Ira's ${how.specialist.toLowerCase()}.`;
+    list.append(job);
+  }
   const summary = $(".how summary", li);
   const names = [...new Set((how.tools || []).map((used) => (typeof used === "string" ? used : used.name)))];
   summary.setAttribute("aria-label", "How Ira got this");
@@ -1022,6 +1027,8 @@ async function send(text, { voice = false, retry = false } = {}) {
         answerText(textEl, full);
         how.model = event.model || null;
         how.messageId = event.message_id || null;
+        // Which of her specialists answered; General is Ira as she always is, so it goes unsaid.
+        how.specialist = event.specialist && event.specialist !== "general" ? event.specialist_label : null;
         switchedTo = event.mode || null;
       }
     }

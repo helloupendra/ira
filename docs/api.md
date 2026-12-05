@@ -135,7 +135,7 @@ one JSON object per `data:` line. Each is a `StreamEvent` in
 | `action` | `action` | an action was proposed: an `ActionView` with `confirm_roles` and `can_confirm`, as above |
 | `delta` | `text` | more answer text |
 | `error` | `message` | no model could answer |
-| `done` | `text`, `model`, `conversation_id` | the full answer; always last |
+| `done` | `text`, `model`, `conversation_id`; `specialist` and `specialist_label` with specialists on | the full answer; always last. `specialist` says which of Ira's [specialists](specialists.md) answered |
 
 A `tool_result` follows its `tool` before the next `tool` starts. When a call
 proposes an action, its `action` event comes right after its `tool_result`.

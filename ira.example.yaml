@@ -63,6 +63,16 @@ models:
   prices:
     openai:gpt-4o-mini: { input: 0.15, output: 0.60, cached_input: 0.075 }
 
+# Specialists (docs/specialists.md): each message answered by one of Ira's jobs, a market
+# analyst, a desk and servers watcher, news, personal, GitHub or general, with that job's
+# prompt lines and only its tools. Off: every turn exactly as before.
+specialists:
+  enabled: false
+  tier: fast                      # asked only when the words point two ways; null: never
+  seconds: 4
+  follow_minutes: 30              # a follow-up stays with the same specialist this long
+  tools: {}                       # more tools a job may call, e.g. {market: [shop_prices]}
+
 # Each person's connections (pip install "ira-assistant[connectors]").
 # connectors:
 #   google:                      # Gmail and Calendar, read-only; see docs/connectors.md

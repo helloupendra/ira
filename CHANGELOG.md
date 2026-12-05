@@ -14,6 +14,16 @@
 - A new password, or signing out every other session, also unpairs the person's
   Telegram chats.
 
+### Specialists
+
+- **Specialists** (`specialists:` in ira.yaml, off by default): each message is answered by
+  one of Ira's jobs, the market analyst, the desk and servers watcher, news, personal, GitHub
+  or general, with its own prompt lines and only its own tools, refused in code otherwise.
+  Words in English, Hinglish and Hindi choose first, a follow-up stays with the same job, and
+  the `fast` tier is asked only when the words are unsure. The tiers, the PIN, read-then-act,
+  untrusted text, the reply language and the modes are unchanged; off is byte for byte the
+  turn as before. The `done` event says who answered (`specialist`).
+
 ### Your own Ira: devices, the Mac and search
 
 Anyone can now run Ira as their own assistant, on their own server or as one

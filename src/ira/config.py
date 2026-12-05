@@ -374,6 +374,24 @@ class PushConfig(_Strict):
         return hosts
 
 
+SpecialistName = Literal["market", "desk", "news", "personal", "github", "general"]
+
+
+class SpecialistsConfig(_Strict):
+    """Specialists inside Ira (docs/specialists.md): each turn answered by one job's prompt and
+    tools. Off: every turn is answered as it always was."""
+
+    enabled: bool = False
+    # The model tier asked only when the words point two ways; null, or a tier models.tiers does
+    # not have: never, and General answers such a turn.
+    tier: str | None = "fast"
+    seconds: float = Field(default=4.0, gt=0, le=30)
+    # A follow-up within this long stays with the specialist that answered the last message.
+    follow_minutes: float = Field(default=30, gt=0, le=24 * 60)
+    # More tools a specialist may call, by name or pattern ("shop_*"): a server's own tools.
+    tools: dict[SpecialistName, list[str]] = Field(default_factory=dict)
+
+
 class Settings(_Strict):
     assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     data_dir: Path = Path("data")
@@ -389,6 +407,7 @@ class Settings(_Strict):
     connectors: ConnectorsConfig = Field(default_factory=ConnectorsConfig)
     drop: DropConfig = Field(default_factory=DropConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)
+    specialists: SpecialistsConfig = Field(default_factory=SpecialistsConfig)
     config_dir: Path = Field(default_factory=Path.cwd, exclude=True)
 
     @field_validator("tools")

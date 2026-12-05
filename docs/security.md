@@ -239,6 +239,13 @@ words. Its answer is kept in the conversation as a model turn's is, so a fast an
 does not wash the read out: the next message's acts still need its own words. A forwarded message
 never takes the fast path, and no route is learned from a turn with others' words before the model.
 
+**A specialist narrows, never widens.** With [specialists](specialists.md) on, a turn offers only
+its specialist's tools, and a call of any other tool, even one the model names anyway, is refused
+in code before it runs or is proposed. Every rule here applies inside a specialist unchanged, and
+whether an earlier message read others' words is judged over all the person's tools. Choosing a
+specialist never sends the person's memory or notes anywhere: the fast model that settles an
+unsure case is given the message alone, and a forwarded message always goes to General.
+
 **A tool refused for what it is** is not offered again that turn, so she says what stopped her
 instead of trying around it.
 

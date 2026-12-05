@@ -39,6 +39,7 @@ from ira.modes import frame as mode_frame
 from ira.notes import Notes
 from ira.overrides import DEFAULT_VOICES
 from ira.search import Search
+from ira.specialists import Specialists
 from ira.store import Store
 from ira.tools.actions import ActionGuard
 from ira.tools.loader import load_tool_modules
@@ -1031,6 +1032,20 @@ def build_runtime(
         ),
         tool_calls_per_minute=settings.assistant.tool_calls_per_minute,
     )
+    if settings.specialists.enabled:
+        chosen = settings.specialists
+        if chosen.tier is not None and chosen.tier not in settings.models.tiers:
+            log.warning(
+                "specialists.tier '%s' is not a tier in models.tiers: the words alone choose",
+                chosen.tier,
+            )
+        assistant.specialists = Specialists(
+            gateway,
+            tier=chosen.tier,
+            seconds=chosen.seconds,
+            follow_seconds=chosen.follow_minutes * 60,
+            extra_tools=chosen.tools,
+        )
     assistant.voice_tier = settings.voice.tier
     assistant.first_token_seconds = settings.assistant.first_token_seconds
     assistant.voice_first_token_seconds = settings.voice.first_token_seconds

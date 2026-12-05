@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel, model_validator
 
+from ira.config import SpecialistName
 from ira.security import PIN_MAX_LENGTH, PIN_MIN_LENGTH
 
 CONVERSATION_ID = r"^[A-Za-z0-9_-]{1,64}$"
@@ -115,6 +116,11 @@ class AskResponse(BaseModel):
     cites: list[int] | None = Field(
         default=None, description="The feed items the answer was given (feed_read), by id."
     )
+    specialist: SpecialistName | None = Field(
+        default=None,
+        description="With specialists on, which of Ira's specialists answered "
+        "(docs/specialists.md); null when they are off or the answer took no model turn.",
+    )
 
 
 # Server-sent events from POST /v1/ask/stream: one JSON object per `data:` line.
@@ -187,6 +193,14 @@ class DoneEvent(BaseModel):
         default=None,
         description="The feed items the answer was given (feed_read), by id, for chips that "
         "scroll to them. Left out when it read none.",
+    )
+    specialist: SpecialistName | None = Field(
+        default=None,
+        description="With specialists on, which of Ira's specialists answered "
+        "(docs/specialists.md). Left out when they are off or no model turn answered.",
+    )
+    specialist_label: str | None = Field(
+        default=None, description='Its name to show, such as "Market analyst".'
     )
 
 
