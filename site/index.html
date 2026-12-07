@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>IRA: a self-hosted voice assistant with PIN-confirmed actions</title>
-  <meta name="description" content="Hey Ira. An open-source, self-hosted voice assistant over your own data and tools. It proposes changes, and your code runs them only after the owner confirms with a PIN.">
+  <meta name="description" content="Hey Ira. An open-source, self-hosted voice assistant over your own data, tools and devices, with any model. It proposes changes, and your code runs them only after you confirm with a PIN.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121615" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:title" content="IRA: Hey Ira">
-  <meta property="og:description" content="An open-source, self-hosted voice assistant over your own data and tools, with PIN-confirmed actions.">
+  <meta property="og:description" content="An open-source, self-hosted voice assistant over your own data, tools and devices, with PIN-confirmed actions.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
@@ -38,12 +38,13 @@
   <main id="main">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-text">
-        <p class="pill"><span>v0.2</span> alpha · open source · MIT</p>
+        <p class="pill"><span>alpha</span> open source · MIT</p>
         <h1 id="hero-title">Hey Ira.</h1>
-        <p class="lead">A self-hosted voice assistant over your own data and tools.
-          It looks things up on its own, and changes nothing until the owner types a PIN.</p>
-        <p class="sub">Built in Python with FastAPI. You write the tools; Ira answers by text
-          or voice on the web, on Telegram and over an HTTP API.</p>
+        <p class="lead">A self-hosted voice assistant over your own data, tools and devices.
+          It looks things up on its own, and changes nothing until you say so with a PIN.</p>
+        <p class="sub">One small Python server and any language model you choose. You write the
+          tools; Ira answers in English, Hindi or Hinglish, by text or voice, on the web, on
+          your Mac, PC and phone, on Telegram and over an HTTP API.</p>
         <div class="actions">
           <a class="btn" href="#install">Run the example</a>
           <a class="btn ghost" href="docs/">Read the docs</a>
@@ -119,8 +120,28 @@ free: 09:00, 09:30, 10:30, 11:00, 11:30, 12:30, 14:00, 14:30, 15:30, 16:00, 16:3
           <dt>A model can be wrong, confused or talked into things.</dt>
           <dd>
             <h3>Actions only after a PIN</h3>
-            <p>A tool that changes something only creates a proposal with a plain summary.
-              It runs once, after the owner enters the PIN, and the PIN never reaches a model.</p>
+            <p>Every tool has a tier, set in code. Reading runs at once. A tool that changes
+              something only creates a proposal with a plain summary. It runs once, after your
+              "yes" for small things and your PIN or fingerprint for the rest, and the PIN
+              never reaches a model.</p>
+          </dd>
+        </div>
+        <div class="pair">
+          <dt>A web page or a forwarded message can carry instructions of its own.</dt>
+          <dd>
+            <h3>Data is never an order</h3>
+            <p>What a page, a device or someone else's message says is wrapped as data before
+              a model sees it. After reading any of it, an action needs a second check that
+              looks only at your own words: did you ask for this?</p>
+          </dd>
+        </div>
+        <div class="pair">
+          <dt>An assistant that remembers should not remember for everyone.</dt>
+          <dd>
+            <h3>Memory that belongs to its person</h3>
+            <p>Notes, people and routines are kept per person and used only when Ira answers
+              that person. Learning is off until you switch it on with your PIN, every learned
+              line is shown to you in plain words, and you can forget any of it.</p>
           </dd>
         </div>
         <div class="pair">
@@ -140,7 +161,8 @@ free: 09:00, 09:30, 10:30, 11:00, 11:30, 12:30, 14:00, 14:30, 15:30, 16:00, 16:3
             <h3>Every call logged, with latency and cost</h3>
             <p>Each model request writes a row: the model that answered, the ones tried,
               attempts, seconds, tokens and the cost from your own price table. Never a key or
-              a prompt. A read-only admin API reports the day's p50 and p95 latency.</p>
+              a prompt. Each tool call is listed for its person too: what ran, where and when,
+              never what it read.</p>
           </dd>
         </div>
       </dl>
@@ -189,10 +211,15 @@ free: 09:00, 09:30, 10:30, 11:00, 11:30, 12:30, 14:00, 14:30, 15:30, 16:00, 16:3
       <ul class="facts">
         <li><strong>At most once.</strong> A database compare-and-set moves the action from
           pending to executing, so two confirmations cannot run it twice.</li>
-        <li><strong>Wrong PINs lock.</strong> Three in a row lock every action for 15 minutes.</li>
+        <li><strong>Wrong PINs lock.</strong> Three in a row lock that person's actions, and
+          the wait doubles on each repeat, up to a day.</li>
         <li><strong>Proposals expire.</strong> No PIN within 120 seconds, and nothing runs.</li>
         <li><strong>A PIN on its own is never forwarded.</strong> On Telegram the message
           holding it is deleted before anything else happens.</li>
+        <li><strong>A fingerprint can stand in.</strong> A paired Mac, Android phone or Windows
+          PC can sign for one action: its id, its summary and its expiry, nothing else.</li>
+        <li><strong>Roles and scopes.</strong> Owner, admin, staff, viewer. A token's scopes can
+          only narrow its role.</li>
       </ul>
       <p class="more"><a href="docs/security/">How the safety model works</a></p>
     </section>
@@ -205,10 +232,18 @@ free: 09:00, 09:30, 10:30, 11:00, 11:30, 12:30, 14:00, 14:30, 15:30, 16:00, 16:3
       </div>
       <ul class="channels">
         <li>
-          <h3>Web chat</h3>
-          <p>Streamed answers, a microphone in the browser, spoken replies and the PIN card.
-            Installable on a phone's home screen as a PWA.</p>
+          <h3>Web app</h3>
+          <p>Streamed answers, a microphone in the browser, live calls you can interrupt, and
+            the PIN card. Installable on a phone's home screen, with notifications when it is
+            closed.</p>
           <code>/</code>
+        </li>
+        <li>
+          <h3>Mac, Windows, Android, iPhone</h3>
+          <p>Each app pairs with a one-time code and adds that device's own tools: files, the
+            screen's text, calendar, reminders, calls. Every tool sits behind a skill you
+            switch on.</p>
+          <code>/v1/devices/ws</code>
         </li>
         <li>
           <h3>Telegram</h3>
@@ -222,7 +257,42 @@ free: 09:00, 09:30, 10:30, 11:00, 11:30, 12:30, 14:00, 14:30, 15:30, 16:00, 16:3
             scopes: a phone token with scope <code>ask</code> can only ask.</p>
           <code>POST /v1/ask</code>
         </li>
+        <li>
+          <h3>Alerts from your own systems</h3>
+          <p>Your systems post to one endpoint. Alerts arrive by category and section, the
+            serious ones reach your phone at once, and you can ask Ira about them.</p>
+          <code>POST /v1/feed/ingest</code>
+        </li>
+        <li>
+          <h3>Admin console</h3>
+          <p>Today's questions, cost and latency; every conversation with its tool calls;
+            actions and who confirmed them; models, tools, users, tokens and the audit log.</p>
+          <code>/admin</code>
+        </li>
       </ul>
+    </section>
+
+    <section class="band wrap" aria-labelledby="built-title">
+      <div class="intro">
+        <h2 id="built-title">How it is built</h2>
+        <p>One Python process and one SQLite file. Every channel hands its message to the same
+          assistant, so an answer, a proposal and an approval behave the same everywhere.</p>
+      </div>
+      <ul class="facts">
+        <li><strong>Channels.</strong> HTTP with server-sent events, live voice, a WebSocket for
+          each paired device, and Telegram. A channel is only a way in and out.</li>
+        <li><strong>The model layer.</strong> Three small HTTP adapters and no provider SDK. A
+          tier is a chain of models with fallback, cool-downs and a cost row for every attempt.</li>
+        <li><strong>Tools are plugins.</strong> A typed Python function in a file you list in
+          the config. Devices and connections add theirs the same way, for their own person.</li>
+        <li><strong>The action guard.</strong> Proposals, the PIN, the lock, the expiry, a
+          single execution and the audit log, all outside the model.</li>
+        <li><strong>Answers without a model.</strong> A question one read tool can answer is
+          answered from that tool and a template, in about a millisecond.</li>
+        <li><strong>Tested with fakes.</strong> About a thousand server tests and each client's
+          own, with no cloud, chat or model credential anywhere in CI.</li>
+      </ul>
+      <p class="more"><a href="https://github.com/helloupendra/ira#architecture">The architecture, with diagrams</a></p>
     </section>
 
     <section class="band wrap" id="install" aria-labelledby="install-title">
@@ -254,9 +324,9 @@ ira serve         <span class="c"># http://127.0.0.1:8765</span></code></pre>
     <section class="band wrap closing" aria-labelledby="status-title">
       <div class="status">
         <h2 id="status-title">Status: alpha</h2>
-        <p>IRA is at v0.2: the Ira app, the admin console at <code>/admin</code> and the API
-          behind them are in. It runs end to end; the configuration and API may still change
-          before 1.0.</p>
+        <p>The server, the web app, the apps for Mac, Windows, Android and iPhone, the admin
+          console at <code>/admin</code> and the API behind them are in, and it runs end to
+          end. The configuration and the API may still change before 1.0.</p>
         <div class="actions">
           <a class="btn" href="docs/">Read the docs</a>
           <a class="btn ghost" href="https://github.com/helloupendra/ira">View on GitHub</a>
