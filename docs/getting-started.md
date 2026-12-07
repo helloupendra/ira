@@ -100,7 +100,7 @@ remembers where you were. The code itself is only used in step 1.
 ## Action PINs
 
 Each person has their own PIN, and confirms actions with it. `ira pin set`
-sets the first owner's; `ira pin set --user desk@example.com` sets someone
+sets the first owner's; `ira pin set --user reception@example.com` sets someone
 else's. Who may confirm is set in `ira.yaml`:
 
 ```yaml

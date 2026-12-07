@@ -63,15 +63,15 @@ models:
   prices:
     openai:gpt-4o-mini: { input: 0.15, output: 0.60, cached_input: 0.075 }
 
-# Specialists (docs/specialists.md): each message answered by one of Ira's jobs, a market
-# analyst, a desk and servers watcher, news, personal, GitHub or general, with that job's
-# prompt lines and only its tools. Off: every turn exactly as before.
+# Specialists (docs/specialists.md): each message answered by one of Ira's jobs, such as
+# news, personal, GitHub or general, with that job's prompt lines and only its tools.
+# Off: every turn exactly as before.
 specialists:
   enabled: false
   tier: fast                      # asked only when the words point two ways; null: never
   seconds: 4
   follow_minutes: 30              # a follow-up stays with the same specialist this long
-  tools: {}                       # more tools a job may call, e.g. {market: [shop_prices]}
+  tools: {}                       # more tools a job may call, e.g. {personal: [shop_orders]}
 
 # server_info: this server's health and a summary of its setup, for its owners. Local reads
 # as the server's own user only (never sudo), and never a secret (docs/specialists.md).
@@ -177,16 +177,8 @@ search:
     # feeds:
     #   - { name: Example News, url: https://news.example.com/rss }
 
-# Market mode's prices (docs/design/modes.md): a read-only feed whose JSON the
-# clients draw as it is, polled through GET /v1/me/market. Off without a url.
-# market:
-#   url: https://prices.example.com/api/widget/quotes
-#   key_env: IRA_MARKET_KEY        # the feed's key, in .env  # pragma: allowlist secret
-#   key_header: X-Widget-Key
-#   cache_seconds: 3
-
 # Your feed (docs/personal-assistant.md, "Your feed"): messages your own systems
-# push in, such as a trading desk's alerts, kept for ONE account and shown in the
+# push in, such as a server's alerts, kept for ONE account and shown in the
 # app by category and section. Off until owner names that account; every other
 # account gets 404, no tool and no live event. The sender posts to
 # POST /v1/feed/ingest with Authorization: Bearer <the key>.

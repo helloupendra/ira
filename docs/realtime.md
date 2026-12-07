@@ -104,7 +104,7 @@ Messages are JSON text frames, except audio, which goes in binary frames.
 | `{"type": "tool_result", "turn": 3, "name": "calendar_read", "ok": true}` | that tool finished |
 | `{"type": "audio", "turn": 3, "seq": 0, "text": "Theek hai.", "format": "mp3", "bytes": 5321}` | the next binary frame is this sentence's audio. Play them in `seq` order |
 | `{"type": "action", "turn": 3, "action": {...}}` | a proposed action, as in `/v1/ask`. Tier 2: say yes or no. Tier 3: show the card; the PIN is typed |
-| `{"type": "done", "turn": 3, "text": "...", "message_id": 812, "timings": {"stt_ms": 240, "model_first_ms": 610, "tts_first_ms": 130}}` | the answer is complete. `timings`: from `speech_end` arriving to the final transcript, to the model's first words, and the first sentence's speech synthesis. `mode` (`sukoon`, `kaam`, `market`) only when the words switched Ira's mode |
+| `{"type": "done", "turn": 3, "text": "...", "message_id": 812, "timings": {"stt_ms": 240, "model_first_ms": 610, "tts_first_ms": 130}}` | the answer is complete. `timings`: from `speech_end` arriving to the final transcript, to the model's first words, and the first sentence's speech synthesis |
 | `{"type": "interrupted", "turn": 3}` | your words were heard, or `interrupt`: stop playing turn 3, even if it was fully sent; no more audio for it |
 | `{"type": "speech_ignored"}` | what you sent held no words of yours (a noise, Ira's own voice): turn her back up; her answer goes on |
 | `{"type": "ping"}` | every 20 seconds; answer with `pong` |

@@ -154,20 +154,6 @@ sleep off (Power Management, **Allow applications to prevent automatic
 sleep**); then the PC sleeps on its own timer, and Ira is back a moment
 after it wakes.
 
-## Modes
-
-Your mode (**Sukoon**, **Kaam** or **Market**, see
-[Modes](../design/modes.md)) is one for all your devices, kept by your Ira.
-The panel shows it next to Ira's name, and **Mode** in the panel's menu
-switches it everywhere at once; so does typing "market mode" or "kaam
-shuru". A mode switched on the Mac, the phone or the web shows here at once,
-and the 09:10 offer on a trading day comes as a notification with **Haan**,
-**Abhi nahi** and **Roz khud karo**.
-
-Ira for Windows starts by itself at sign-in, so it follows the mode your Ira
-is in and never resets it to Sukoon when it starts; the apps you open
-yourself open in Sukoon.
-
 ## Drop: send anything to your other devices
 
 Drop is your own inbox, shared by your devices (see

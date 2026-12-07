@@ -33,7 +33,7 @@ runs it after the owner confirms with a PIN.
   tokens and cost, on a phone or a laptop.
 - **Runs with no key.** A keyword-routing demo provider makes the example
   clinic work out of the box.
-- **Answers without a model.** A question Ira knows ("nifty kitna hai")
+- **Answers without a model.** A question Ira knows ("kya kaam baaki hai?")
   is answered from her own tools first, read live, in milliseconds; she
   learns new ones from your conversations only if you let her. See
   [Answers without the model](fast-path.md).
@@ -42,7 +42,7 @@ runs it after the owner confirms with a PIN.
   searches the web and the news, for you alone, when you ask. See [Your own
   Ira](personal-assistant.md).
 - **Alerts with the app closed.** An urgent item from your own systems (a
-  trading desk's morning alert) wakes your phone through standard Web Push,
+  server's failed deploy) wakes your phone through standard Web Push,
   on an iPhone too, from the Home Screen app. See [Notifications with the app
   closed](personal-assistant.md#notifications-with-the-app-closed).
 

@@ -155,12 +155,12 @@ plus 20,000 characters of text.
 
 ## Your feed: messages from your own systems
 
-Your feed keeps what your own systems send to Ira, such as a trading desk's
-trade, risk and system alerts, or your GitHub activity, in **categories**
-(Market, GitHub) and **sections** inside them (Trades, Risk, CI). The app shows
-it under **Your feed**, newest first, live, with a dot on what is new, and Ira
-reads it when you ask: "aaj kitne trades hue?", "last stop kab laga?",
-"Sentinel ne kya bola?".
+Your feed keeps what your own systems send to Ira, such as a server's deploy
+and pager alerts, or your GitHub activity, in **categories** that you name
+(Servers, GitHub) and **sections** inside them (Deploys, Pager, CI). The app
+shows it under **Your feed**, newest first, live, with a dot on what is new,
+and Ira reads it when you ask: "aaj kya deploy hua?", "last deploy kab hua?",
+"pager ne kya bola?".
 
 It belongs to **one account**, which `ira.yaml` names, and its sender has a key
 of its own:
@@ -176,30 +176,29 @@ feed:
 python -c 'import secrets; print(secrets.token_urlsafe(32))'   # a key for .env
 curl https://ira.example.com/v1/feed/ingest \
   -H "Authorization: Bearer $IRA_FEED_KEY" -H "Content-Type: application/json" \
-  -d '{"category": "Market", "section": "Trades", "text": "<b>BUY</b> 2 lots at <code>112.5</code>",
-       "ts": "2026-11-30T03:45:10Z", "id": "desk-7f3a91", "severity": "info"}'
+  -d '{"category": "Servers", "section": "Deploys", "text": "<b>Deployed</b> build <code>812</code> to production",
+       "ts": "2026-11-30T03:45:10Z", "id": "ci-7f3a91", "severity": "info"}'
 ```
 
-- `section` and `text` are needed; `category` is Market unless given, `ts`
-  (ISO 8601, UTC) is when it arrived unless given, `severity` is `info`, `warn`
-  or `high`. The text may hold Telegram's HTML (`<b>`, `<i>`, `<u>`, `<s>`,
-  `<code>`, `<pre>`, `<a>`, `<blockquote>`): it is kept as sent, and the app draws
-  only those tags, as new elements, and links only to `http`, `https` and
-  `mailto`. Names are letters, digits, spaces and `. & / ( ) + : ' -`, up to 40
-  characters.
+- `section` and `text` are needed; `category` is optional and names the
+  group, `ts` (ISO 8601, UTC) is when it arrived unless given, `severity` is
+  `info`, `warn` or `high`. The text may hold Telegram's HTML (`<b>`, `<i>`,
+  `<u>`, `<s>`, `<code>`, `<pre>`, `<a>`, `<blockquote>`): it is kept as sent,
+  and the app draws only those tags, as new elements, and links only to
+  `http`, `https` and `mailto`. Names are letters, digits, spaces and
+  `. & / ( ) + : ' -`, up to 40 characters.
 - `202` keeps a new item, `200` says its `id` came before (a retry is never
   kept twice), `401` is a wrong key, `413` too large, `422` a bad field, `429`
   more than `per_minute` (240) a minute, with `Retry-After`.
-- A `high` item is also an urgent alert, which breaks through every mode: on
-  your phone and PC, in the open app, in your Telegram chat when Telegram is
-  on, and as a notification in the browsers where you turned them on
+- A `high` item is also an urgent alert, which arrives at once: on your
+  phone and PC, in the open app, in your Telegram chat when Telegram is on,
+  and as a notification in the browsers where you turned them on
   ([below](#notifications-with-the-app-closed)), even with Ira closed. It
   stays counted until you answer it (**Theek hai**); reading it is not
-  enough. Other items arrive as your mode says: Market items at once in Market
-  mode, batched in Kaam, only counted in Sukoon; GitHub items at once in Kaam.
+  enough. Other items are only counted.
 - What you have read is kept on the server: read a category on one device and
   its count clears on all of them.
-- Ask from inside a category ("aaj kitne trades hue?") and Ira answers from it,
+- Ask from inside a category ("aaj kya deploy hua?") and Ira answers from it,
   in that category's own conversation, naming the items it used.
 - **Only its owner ever sees it.** Every other account on the server, whatever
   its role (an admin too), gets `404` from its routes, as if they were not
@@ -216,7 +215,7 @@ curl https://ira.example.com/v1/feed/ingest \
 ### Notifications with the app closed
 
 The web app can wake your phone or computer when a `high` item comes, even
-with Ira closed: a desk that failed its morning check, a pager. It uses the
+with Ira closed: a deploy that failed, a pager. It uses the
 browsers' own Web Push, so it works in Safari, Chrome, Firefox and Edge, and
 on an iPhone or iPad in the Ira web app on the Home Screen (iOS 16.4 or
 later; [the steps](clients/iphone.md#notifications)).
@@ -229,12 +228,11 @@ later; [the steps](clients/iphone.md#notifications)).
 Turn it on in each browser you want alerts in; each is listed under
 Notifications, with when it was turned on and last sent to, and **Remove**.
 
-- **What comes.** Every `high` item, in every mode, as it arrives. Switch on
-  **Warn items too** to get `warn` items as well, but only when your mode
-  shows them at once: Market items in Market mode, GitHub items in Kaam.
-  Nothing that your mode batches or keeps quiet, and never an `info` item.
+- **What comes.** Every `high` item, as it arrives. Switch on **Warn items
+  too** to get a `warn` item as well, but only when your Ira delivers it at
+  once. Never an item that is only counted, and never an `info` item.
 - **What it says.** The item's first line (80 characters at most), and
-  `High · Market · Pager`: never the rest of the text. Tap it and Ira opens
+  `High · Servers · Pager`: never the rest of the text. Tap it and Ira opens
   at that item in its category.
 - **Not twice.** An item you answered (**Theek hai**) on another device
   before the push went is not pushed; nor is a `warn` item you already read.

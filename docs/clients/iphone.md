@@ -383,8 +383,8 @@ membership](https://developer.apple.com/support/compare-memberships/)).
 ### Notifications
 
 If your Ira has a feed and it is yours (`feed.owner`), the Home Screen app can
-wake your iPhone when a `high` item comes, such as your trading desk's
-morning alert, even with Ira closed and the iPhone locked. It needs iOS 16.4
+wake your iPhone when a `high` item comes, such as a server's failed
+deploy, even with Ira closed and the iPhone locked. It needs iOS 16.4
 or later, and the app opened from the Home Screen: in a Safari tab iOS offers
 web apps no notifications at all.
 
@@ -397,10 +397,10 @@ web apps no notifications at all.
    seconds; tap it and Ira opens.
 
 From then on, each `high` item shows its first line and where it is from
-(`High · Market · Pager`), never the rest of its text. Tap it and Ira opens at
+(`High · Servers · Pager`), never the rest of its text. Tap it and Ira opens at
 that item, where **Theek hai** answers it. Switch on **Warn items too** for
-`warn` items as well, in the mode that shows them at once (Market items in
-Market mode). [What comes and when](../personal-assistant.md#notifications-with-the-app-closed).
+`warn` items as well, when your Ira delivers them at once.
+[What comes and when](../personal-assistant.md#notifications-with-the-app-closed).
 
 - **Focus and Do Not Disturb** apply to Ira like any app. To let Ira through
   while you sleep, add it under **Settings → Focus → (your Focus) → Apps**.

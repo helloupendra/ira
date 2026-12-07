@@ -216,7 +216,7 @@ Run it on the Ira server, where `ira.yaml` lives:
 ira connector new sunrise --openapi https://api.sunrise-dental.example/openapi.json
 
 # From its address alone: three general tools, read, change and delete, under that address.
-ira connector new desk --base-url https://desk.example/api --auth bearer
+ira connector new shop --base-url https://shop.example/api --auth bearer
 
 # Another business's own Ira: one tool that asks it, with a token that may only ask.
 ira connector new client --ira https://ira.client.example

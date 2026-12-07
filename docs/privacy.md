@@ -56,7 +56,7 @@ as that owner keeps backups. Ira sends nothing to its developer.
 | Notes you asked Ira to keep, word for word | the server's database | until you save over them or delete your data |
 | If you let Ira learn from what you say: the questions she learned to answer without the model, as tokens, with the read-only call that answers each and your latest wording, never what the call returned | the server's database | until you forget them or delete your data |
 | Answers you reported: why, your note, and which answer | the server's database, seen by its owners and admins | until you delete your data |
-| Your feed, for the one account `feed.owner` names: what your own systems sent (a desk's alerts, your GitHub activity), as sent | the server's database, seen by you alone | 30 days (`feed.retention_days`), or until you delete your data |
+| Your feed, for the one account `feed.owner` names: what your own systems sent (a server's alerts, your GitHub activity), as sent | the server's database, seen by you alone | 30 days (`feed.retention_days`), or until you delete your data |
 | The browsers where you turned notifications on: a name, the push service's host, when turned on and last sent to, and the browser's push address and keys | the server's database; the address and keys sealed with the server's key | until you remove the browser, sign out there, its push service says it is gone, or you delete your data |
 
 Ira never keeps:

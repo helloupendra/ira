@@ -206,12 +206,12 @@ and the `http` channel's `address.public_url` and `address.url` carry it.
 Add the others from the command line (the password is read without echo):
 
 ```bash
-ira user add --email desk@example.com --role staff
+ira user add --email reception@example.com --role staff
 ira user add --email accountant@example.com --role viewer
 ira user list
-ira user password desk@example.com       # a new password; their sessions end
-ira user email desk@example.com front@example.com
-ira device code --email desk@example.com --days 7   # a pairing code for app reviewers
+ira user password reception@example.com       # a new password; their sessions end
+ira user email reception@example.com front@example.com
+ira device code --email reception@example.com --days 7   # a pairing code for app reviewers
 ```
 
 [A code for app reviewers](devices.md#a-code-for-app-reviewers) says when to
@@ -228,8 +228,8 @@ or demoted.
 Each person has their own **action PIN**:
 
 ```bash
-ira pin set                            # the first owner's
-ira pin set --user desk@example.com    # someone else's
+ira pin set                                 # the first owner's
+ira pin set --user reception@example.com    # someone else's
 ```
 
 People can also set their own with `PUT /v1/me/pin`, which asks for their

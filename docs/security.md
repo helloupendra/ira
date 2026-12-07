@@ -233,11 +233,11 @@ reaches the model wrapped as data, never as their request: nothing in it is chec
 words, so no act follows it, and it is never taken for a PIN, a command, a pairing code or a yes.
 The messages after it count it as read.
 
-**The fast path** ([fast-path.md](fast-path.md)) answers only from reads of Ira's own data (notes,
-the market feed's prices) and a business's own read tools, so it never acts and never reads others'
-words. Its answer is kept in the conversation as a model turn's is, so a fast answer after a read
-does not wash the read out: the next message's acts still need its own words. A forwarded message
-never takes the fast path, and no route is learned from a turn with others' words before the model.
+**The fast path** ([fast-path.md](fast-path.md)) answers only from reads of Ira's own data (notes)
+and a business's own read tools, so it never acts and never reads others' words. Its answer is
+kept in the conversation as a model turn's is, so a fast answer after a read does not wash the read
+out: the next message's acts still need its own words. A forwarded message never takes the fast
+path, and no route is learned from a turn with others' words before the model.
 
 **A specialist narrows, never widens.** With [specialists](specialists.md) on, a turn offers only
 its specialist's tools, and a call of any other tool, even one the model names anyway, is refused

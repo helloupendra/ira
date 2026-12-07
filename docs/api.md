@@ -31,7 +31,6 @@ field errors on `422`).
 | `POST /v1/actions/{id}/confirm`, `POST /v1/actions/{id}/cancel` | `actions` (and your own PIN to confirm) |
 | `POST /v1/actions/{id}/approve` | `ask`, and being the person who asked (Tier 2 only) |
 | `GET /v1/me/settings`, `GET /v1/me/activity` | `ask` |
-| `GET`, `PUT /v1/me/mode`, `PUT /v1/me/mode/daily`, `GET /v1/me/market` | `ask` |
 | `GET /v1/me/feed`, `GET /v1/me/feed/categories`, `GET /v1/me/feed/sections`, `PUT /v1/me/feed/read`, `PUT /v1/me/feed/{id}/ack` | `ask`, and being the account `feed.owner` names (anyone else: `404`) |
 | `POST /v1/feed/ingest` | the feed key (`feed.key_env`), and no person's credential |
 | `PATCH /v1/me/settings` | a session with `ask` |
@@ -299,7 +298,7 @@ by its `routine` skill). See [Privacy](privacy.md) for what is kept.
 | `GET /v1/me/reminders`, `DELETE /v1/me/reminders/{id}` | a session | your open reminders; cancel one |
 | `POST /v1/me/feedback` | a session | `FeedbackIn`: `message_id` (from `/v1/ask` or the stream's `done` event), `rating` (`up`, `down`), optional `note`. `learned` is false when learning or the feedback source is off; `404` for an answer that is not yours. On an answer the fast path gave or learned from, down demotes its route (a built-in one is switched off for you) and up promotes it |
 | `GET /v1/me/fast-path` | `ask` | `FastPathView`: whether Ira answers the questions she knows without a model (`on`), whether she learns new ones (`learning`), the built-in routes and the learned ones. See [Answers without the model](fast-path.md) |
-| `PATCH /v1/me/fast-path` | a session | `FastPathUpdate`: `on`, and `seeds` (`{"desk": false}`); `400` for a built-in route that does not exist. Never needs the PIN |
+| `PATCH /v1/me/fast-path` | a session | `FastPathUpdate`: `on`, and `seeds` (`{"schedule": false}`); `400` for a built-in route that does not exist. Never needs the PIN |
 | `DELETE /v1/me/fast-path/routes/{id}` | a session | forget a learned route; `404` for one that is not yours |
 
 A learning's `text` is written from its `evidence` (median time, middle half,
@@ -448,9 +447,9 @@ see [Your feed](personal-assistant.md#your-feed-messages-from-your-own-systems))
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /v1/feed/ingest` | the sender: `Authorization: Bearer <the feed key>` (`feed.key_env`), nothing else | `FeedIngest`: `category` (Market unless given), `section`, `text` (Telegram-style HTML, kept raw), `ts` (ISO 8601), `id` (the sender's, for retries), `severity` (`info`, `warn`, `high`); fields it does not know are ignored. `202` `FeedAccepted` (`id`, `duplicate: false`); `200` with `duplicate: true` when the `id` came before; `401` a wrong or missing key; `413`, `422`; `429` with `Retry-After` |
+| `POST /v1/feed/ingest` | the sender: `Authorization: Bearer <the feed key>` (`feed.key_env`), nothing else | `FeedIngest`: `category` (optional: the group's name), `section`, `text` (Telegram-style HTML, kept raw), `ts` (ISO 8601), `id` (the sender's, for retries), `severity` (`info`, `warn`, `high`); fields it does not know are ignored. `202` `FeedAccepted` (`id`, `duplicate: false`); `200` with `duplicate: true` when the `id` came before; `401` a wrong or missing key; `413`, `422`; `429` with `Retry-After` |
 | `GET /v1/me/feed?category=&section=&since=&q=&before=&before_id=&limit=50` | the feed's owner (any credential of theirs with `ask`) | `FeedItemView[]`: `id`, `category`, `section`, `title` and `body` (made once on the server: plain, a leading emoji dropped, 120 and 600 characters at most), `text` (as sent), `severity`, `acked`, `at`, `received_at`, newest first (by `at`, then `id`); paged with `X-Has-More`, `before` and `before_id`; `q`: words the text must contain |
-| `GET /v1/me/feed/categories` | the feed's owner | `FeedCategoryView[]`, in a fixed order (Market, then GitHub, then the rest by name; Market's sections Trades, Risk, System, Sentinel, ...): `count`, `last_at`, `last_id`, `unread` (past the read marks kept on the server), `high` (high items not yet answered), `urgent` (the oldest of those: `id`, `at`, `section`, `title`, or null), `conversation_id` (the category's own conversation) and `sections`, each with the same counts |
+| `GET /v1/me/feed/categories` | the feed's owner | `FeedCategoryView[]`, in a fixed order set by the server: `count`, `last_at`, `last_id`, `unread` (past the read marks kept on the server), `high` (high items not yet answered), `urgent` (the oldest of those: `id`, `at`, `section`, `title`, or null), `conversation_id` (the category's own conversation) and `sections`, each with the same counts |
 | `PUT /v1/me/feed/read` | the feed's owner | `FeedReadRequest`: `category`, `section` (optional), `upto_id`. The mark only moves forward. Returns `FeedCounts` (`category`, `unread`, `high`, `urgent`, `sections`), and every client of theirs hears it: `event: feed_read` on the web stream, a `{"type": "feed_read", ...}` frame on the devices' WebSocket |
 | `PUT /v1/me/feed/{id}/ack` | the feed's owner | answers a high item ("Theek hai"): it stops counting in `high`; reading never does. `FeedCounts`; `event: feed_ack` and a `{"type": "feed_ack", "id": ...}` frame to every client; `404` for an item that is not theirs |
 | `GET /v1/me/feed/sections?category=` | the feed's owner | `FeedSectionView[]`: `category`, `name`, `count`, `last_at`, `last_id` (above the newest you saw: unread) |
@@ -463,18 +462,16 @@ key learns what a good body looks like.
 
 A new item goes to every client of the owner at once: `event: feed` on `GET
 /v1/me/events/stream` and the same frame on each device's WebSocket, `{"type":
-"feed", "item": {...}, "deliver": "now" | "batch" | "quiet", "unread": FeedCounts}`.
-`deliver` comes from the person's mode, decided here so no client keeps the
-table: Market items are `now` in Market mode, `batch` in Kaam and `quiet` in
-Sukoon; GitHub items `now` in Kaam and `quiet` otherwise; any other category
-`quiet`; and a `high` item `now` in every mode. A `high` one is also an urgent
-`feed_alert` event (`data.urgency: urgent`), which the devices show in every
-mode, and a push to the owner's browsers (below).
+"feed", "item": {...}, "deliver": "now" | "quiet", "unread": FeedCounts}`.
+`deliver` is decided here, so no client keeps a table: a `high` item is
+`now`; others `quiet`. A `high` one is also an urgent `feed_alert` event
+(`data.urgency: urgent`), which the devices show at once, and a push to the
+owner's browsers (below).
 
 `POST /v1/ask` and `/v1/ask/stream` take `category` (and `section`) when asked
 from inside a category, by the feed's owner only (anyone else: `404`). Ira is
 told which category is on screen and answers from it, in the category's own
-conversation (`feed-market`, the categories' `conversation_id`), which `GET
+conversation (`feed-servers`, the categories' `conversation_id`), which `GET
 /v1/conversations` leaves out of Chat's list. The answer (`AskResponse`, and
 the stream's `done`) carries `cites`: the ids of the items `feed_read` gave it,
 up to 8, or null. Ira's `feed_read` tool (category, section, since, query,
@@ -503,9 +500,9 @@ A push is one `aes128gcm` message (RFC 8291) with a VAPID token (RFC 8292),
 (`high`, `normal`). Its JSON, for the web app's service worker:
 
 ```json
-{"kind": "feed", "title": "Desk down: the morning check failed", "body": "High · Market · Pager",
- "tag": "feed-42", "url": "/#panel=feed&category=Market&item=42", "id": 42,
- "category": "Market", "section": "Pager", "severity": "high", "at": 1795146310.0}
+{"kind": "feed", "title": "Deploy failed: the morning check did not pass", "body": "High · Servers · Pager",
+ "tag": "feed-42", "url": "/#panel=feed&category=Servers&item=42", "id": 42,
+ "category": "Servers", "section": "Pager", "severity": "high", "at": 1795146310.0}
 ```
 
 `title` is the item's (80 characters at most); the rest of its text is never
@@ -566,11 +563,7 @@ The protocol, limits and security are in [Devices](devices.md). The routes:
 | `DELETE /v1/me/devices/{id}` | | `OkResponse`: the token stops working and the device disconnects |
 | `GET /v1/me/skills` | | `SkillView[]`: the skills IRA's clients offer, in words |
 | `GET /v1/me/events?limit=` | | `EventView[]`: your devices' events of the last seven days |
-| `GET /v1/me/events/stream` | | server-sent events, one `EventView` per `data:` line, as they happen; a mode switch as `event: mode`, a Market mode offer as `event: mode_suggestion`, and for the feed's owner a new feed item as `event: feed` |
-| `GET /v1/me/mode` | | `ModeView`: `mode` (`sukoon`, `kaam`, `market`), `source`, `since`, `until`, `market_daily` |
-| `PUT /v1/me/mode` | `ModeUpdate`: `mode` | `ModeView`; every other device of yours gets a `mode` frame, the web app `event: mode` |
-| `PUT /v1/me/mode/daily` | `ModeDaily`: `market` | `ModeView`; `market_daily` true: Market mode by itself at each open, until the close ("Roz khud karo") |
-| `GET /v1/me/market` | | the market feed's JSON as it sent it (index prices for Market mode); `404` when `market.url` is not set, `502` when the feed fails |
+| `GET /v1/me/events/stream` | | server-sent events, one `EventView` per `data:` line, as they happen, and for the feed's owner a new feed item as `event: feed` |
 | `DELETE /v1/me/events` | | `OkResponse` |
 | `GET /v1/admin/devices` | | `DeviceView[]` for everyone, with `email` |
 | `POST /v1/admin/devices` | `PairingCreate` | `PairingView`: a device for yourself |
@@ -738,12 +731,12 @@ to open on the server:
 
 ```http
 POST /v1/admin/users/invites
-{"email": "desk@example.com", "role": "staff"}
+{"email": "reception@example.com", "role": "staff"}
 ```
 
 ```json
 {
-  "invite": {"id": "inv_3a9c...", "email": "desk@example.com", "role": "staff",
+  "invite": {"id": "inv_3a9c...", "email": "reception@example.com", "role": "staff",
              "created_by": "owner@example.com", "created_at": 1791800000.0,
              "expires_at": 1792059200.0, "state": "pending"},
   "token": "ira_i_...",
